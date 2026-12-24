@@ -43,8 +43,8 @@ The import script reuses the CIPP app registration already set up for the CIPP M
 | `13-win-sc-firewall.json` | Firewall on all 3 profiles, inbound blocked, stealth mode, dropped-packet logging | 31 |
 | `14-win-sc-bitlocker.json` | Silent OS-disk encryption, recovery key to Entra ID | 25 |
 | `15-win-sc-windows-hello.json` | Windows Hello for Business PIN/biometrics, TPM required | 7 |
-| `16-win-sc-security-hardening.json` | Legacy protocol/cipher restrictions, LSA protection, PowerShell logging | 96 |
-| `17-win-sc-credential-guard.json` | Credential Guard, HVCI, VBS | 8 |
+| `16-win-sc-security-hardening.json` | Legacy protocol/cipher restrictions, PowerShell logging | 96 |
+| `17-win-sc-credential-guard.json` | Credential Guard, HVCI, VBS, LSA protection | 8 |
 | `18-win-sc-laps.json` | Windows LAPS: Entra escrow, seven-day rotation, post-use reset/logoff | 6 |
 
 ### macOS Settings Catalog — derived from OpenIntuneBaseline

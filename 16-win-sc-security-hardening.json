@@ -1,6 +1,6 @@
 {
   "name": "Baseline - Windows - OS Security Hardening",
-  "description": "General OS hardening: legacy protocol and cipher restrictions, LSA protection, PowerShell logging and related CIS-aligned settings. Review against line-of-business apps before enforcing -- this is the policy most likely to surface a legacy-app dependency. Derived from OpenIntuneBaseline.",
+  "description": "General OS hardening: legacy protocol and cipher restrictions, PowerShell logging and related CIS-aligned settings. Review against line-of-business apps before enforcing -- this is the policy most likely to surface a legacy-app dependency. Derived from OpenIntuneBaseline.",
   "platforms": "windows10",
   "technologies": "mdm",
   "roleScopeTagIds": [

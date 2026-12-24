@@ -103,7 +103,7 @@ POLICIES = [
         "16-win-sc-security-hardening.json",
         "WINDOWS/IntuneManagement/SettingsCatalog/Win - OIB - SC - Device Security - D - Security Hardening - v3.7.json",
         "Baseline - Windows - OS Security Hardening",
-        "General OS hardening: legacy protocol and cipher restrictions, LSA protection, "
+        "General OS hardening: legacy protocol and cipher restrictions, "
         "PowerShell logging and related CIS-aligned settings. Review against line-of-business "
         "apps before enforcing -- this is the policy most likely to surface a legacy-app "
         "dependency. Derived from OpenIntuneBaseline.",
