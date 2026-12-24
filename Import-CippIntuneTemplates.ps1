@@ -253,8 +253,9 @@ if ($failed) {
     Write-Host ''
     Write-Warning "$($failed.Count) failed:"
     $failed | Format-Table -AutoSize
-    Write-Host 'If a Settings Catalog policy was rejected, re-run "python3 build.py --plain" to drop the'
-    Write-Host 'endpoint-security template linkage, then retry just that file with -Only.'
+    Write-Host 'If an endpoint-security Settings Catalog policy (10-15 or 18) was rejected, rebuild only that file'
+    Write-Host 'without its template linkage: "python3 build.py --plain --only <file>". Then run'
+    Write-Host '"python3 validate.py" and retry just that file with -Only.'
     exit 1
 }
 Write-Host ''

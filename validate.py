@@ -533,11 +533,13 @@ def check_generated(catalog):
                     if "StringSettingValue" in value_type and not isinstance(value, str):
                         problems.append(f"{path.name}: {setting_id} must have a string value")
 
-            if data.get("templateReference", {}).get("templateId"):
+            # templateReference and settingInstanceTemplateReference are null, not absent, in a
+            # policy built with "build.py --plain" (and on plain Settings Catalog instances).
+            if (data.get("templateReference") or {}).get("templateId"):
                 missing_refs = [
                     setting["settingInstance"].get("settingDefinitionId")
                     for setting in data["settings"]
-                    if not setting["settingInstance"].get("settingInstanceTemplateReference", {}).get(
+                    if not (setting["settingInstance"].get("settingInstanceTemplateReference") or {}).get(
                         "settingInstanceTemplateId"
                     )
                 ]

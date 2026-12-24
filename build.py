@@ -12,9 +12,14 @@ captures a Settings Catalog policy from a tenant, per New-CIPPIntuneTemplate.ps1
 
     name, description, settings, platforms, technologies, templateReference
 
-Run:  python3 build.py            # refresh all Settings Catalog policies
-      python3 build.py --plain    # also strip endpoint-security template linkage
-                                  # (fallback if a policy is rejected on deploy)
+Run:  python3 build.py                        # rebuild all Settings Catalog policies
+      python3 build.py --only FILE            # rebuild only FILE (repeatable)
+      python3 build.py --plain --only FILE    # fallback if FILE is rejected on deploy:
+                                              # strip its endpoint-security template linkage
+
+--plain only changes policies that carry an endpoint-security templateId. Policies with
+no template linkage (16, 17 and the macOS policies) are built exactly as without it.
+Without --only, --plain detaches every template-linked policy, so name the failed file.
 
 Files are always written next to this script, whatever the current directory is.
 
@@ -244,16 +249,20 @@ def build(outfile, source_path, display_name, description, plain):
         "settings": settings,
     }
 
-    if plain:
+    detached = False
+    if plain and (policy["templateReference"] or {}).get("templateId"):
         # Detach from the endpoint-security template. Some CIPP/Graph combinations
         # reject a templateId that the target tenant cannot resolve; a plain Settings
         # Catalog policy keeps the same CSP values without that dependency, but changes
         # delivery to MDM-only (Microsoft Defender security-management targeting is removed).
+        # Policies without a templateId have nothing to detach and keep their own
+        # technologies value (the macOS policies need "mdm,appleRemoteManagement").
         policy["templateReference"] = None
         policy["technologies"] = "mdm"
         policy["settings"] = strip_template_refs(policy["settings"])
+        detached = True
 
-    return policy, count_settings(settings)
+    return policy, count_settings(settings), detached
 
 
 def write_atomic(path, policy):
@@ -308,28 +317,45 @@ def main():
     parser.add_argument(
         "--plain",
         action="store_true",
-        help="strip endpoint-security template linkage (deploy-failure fallback)",
+        help="strip endpoint-security template linkage from template-linked policies "
+             "(deploy-failure fallback; use with --only)",
+    )
+    parser.add_argument(
+        "--only",
+        action="append",
+        default=[],
+        metavar="FILE",
+        help="build only this generated file, e.g. 14-win-sc-bitlocker.json (repeatable)",
     )
     args = parser.parse_args()
 
+    known = [outfile for outfile, *_ in POLICIES]
+    unknown = [name for name in args.only if name not in known]
+    if unknown:
+        parser.error(f"--only: not a generated policy file: {', '.join(unknown)}. Choose from: {', '.join(known)}")
+    selected = [entry for entry in POLICIES if not args.only or entry[0] in args.only]
+
     failures = []
     generated = []
-    for outfile, source_path, name, description in POLICIES:
+    for outfile, source_path, name, description in selected:
         try:
-            policy, n = build(outfile, source_path, name, description, args.plain)
+            policy, n, detached = build(outfile, source_path, name, description, args.plain)
             generated.append((outfile, policy))
-            print(f"  ok  {outfile}  ({n} settings)")
+            note = ""
+            if args.plain:
+                note = "  [template linkage removed]" if detached else "  [no template linkage; unchanged by --plain]"
+            print(f"  ok  {outfile}  ({n} settings){note}")
         except Exception as exc:  # noqa: BLE001 - report and continue over the whole set
             failures.append((outfile, exc))
             print(f"FAIL  {outfile}: {exc}", file=sys.stderr)
 
     if failures:
-        print(f"\n{len(failures)} of {len(POLICIES)} failed.", file=sys.stderr)
+        print(f"\n{len(failures)} of {len(selected)} failed.", file=sys.stderr)
         return 1
 
     for outfile, policy in generated:
         write_atomic(outfile, policy)
-    print(f"\n{len(POLICIES)} policies written.")
+    print(f"\n{len(selected)} {'policy' if len(selected) == 1 else 'policies'} written.")
     return 0
 
 

@@ -148,7 +148,7 @@ Still intentionally **out of scope**: Windows Update rings/feature-update policy
 | File | Purpose |
 |---|---|
 | `validate.py` | Validate Graph properties, compliance actions, current CIPP setting IDs/options, deprecations, overlap and tenant scaffolding. Use `--refresh` before release/import. |
-| `build.py` | Rebuild atomically from the pinned OpenIntuneBaseline revision and reapply local safety overrides. `--plain` drops endpoint-security template linkage. |
+| `build.py` | Rebuild atomically from the pinned OpenIntuneBaseline revision and reapply local safety overrides. Writes next to itself whatever the current directory is. `--only FILE` rebuilds one file; `--plain` drops endpoint-security template linkage from the template-linked policies (10-15 and 18) and leaves the others unchanged. |
 | `Import-CippIntuneTemplates.ps1` | Bulk-import to CIPP. Dry run by default; duplicate-safe `-Execute`; `-ExistingAction Skip` resumes a partial run; `-Prefix` and `-Only` scope imports. |
 | `manifest.cipp` | Maps each file to its CIPP template type and rollout wave; excluded from CIPP's JSON policy catalog. |
 | `automation/Invoke-AndroidFullyManagedTenant.ps1` | Idempotent plan/apply bootstrap for tenant-specific Android groups, enrollment targeting, compliance floors, FRP, WPA/WPA2 Personal Wi-Fi and Managed Google Play assignments. With `-Apply` it writes the compliance floors, noncompliance actions and FRP account onto the CIPP-deployed policies from its own configuration, which must match the CIPP variables. Requires `FactoryResetRecoveryAccount`. Never stores the PSK. |
@@ -165,7 +165,14 @@ same-named templates from GitHub, while the Standards run compares and remediate
 the live tenant policies. See [automation/README.md](automation/README.md) for the
 exact split between CIPP-owned policy lifecycle and tenant bootstrap automation.
 
-**If an endpoint-security policy is rejected on deploy:** first capture and review the Graph error. As a fallback, `python3 build.py --plain` detaches endpoint-security template linkage and changes delivery to MDM-only Settings Catalog. The CSP values remain the same, but Microsoft Defender security-management targeting no longer applies. Revalidate and retry only the failed file.
+**If an endpoint-security policy is rejected on deploy:** first capture and review the Graph error. As a fallback, rebuild only the failed file without its endpoint-security template linkage, revalidate, and retry only that file:
+
+```bash
+python3 build.py --plain --only 14-win-sc-bitlocker.json
+python3 validate.py
+```
+
+`--plain` changes delivery of that policy to MDM-only Settings Catalog. The CSP values remain the same, but Microsoft Defender security-management targeting no longer applies. It only affects policies that carry an endpoint-security template (10-15 and 18); 16, 17 and the macOS policies have no template linkage and are rebuilt unchanged. Always pass `--only`: without it `--plain` detaches all seven template-linked policies. The detached form has not been proven against a tenant in this repository, so pilot it before wider use.
 
 ---
 
