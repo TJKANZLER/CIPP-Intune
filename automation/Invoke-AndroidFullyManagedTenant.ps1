@@ -97,6 +97,23 @@ function Get-OneManagedGooglePlayAppByDisplayName {
     return $matches | Select-Object -First 1
 }
 
+function Get-EnrollmentTimeTargetState {
+    # Reads an enrollmentTimeDeviceMembershipTargetResult. validationSucceeded belongs to the
+    # result as a whole; each entry in enrollmentTimeDeviceMembershipTargetValidationStatuses has
+    # only targetId and targetValidationErrorCode.
+    param($Response, [Parameter(Mandatory)][string]$GroupId)
+    $result = if ($null -ne $Response.value) { $Response.value } else { $Response }
+    $statuses = @($result.enrollmentTimeDeviceMembershipTargetValidationStatuses | Where-Object { $null -ne $_ })
+    $listed = @($statuses | Where-Object { $_.targetId -eq $GroupId }).Count -gt 0
+    $codes = @($statuses | ForEach-Object { "$($_.targetId) = $($_.targetValidationErrorCode)" })
+    return [pscustomobject]@{
+        Succeeded   = [bool]$result.validationSucceeded
+        Listed      = $listed
+        Present     = [bool]$result.validationSucceeded -and $listed
+        ErrorDetail = if ($codes.Count) { $codes -join '; ' } else { 'none returned' }
+    }
+}
+
 function Get-OrCreateSecurityGroup {
     param([Parameter(Mandatory)][string]$DisplayName)
     $escaped = Escape-ODataString $DisplayName
@@ -229,10 +246,8 @@ if (-not $enrollment) {
 
     if ($pilot) {
         $targetResponse = Invoke-GraphJson -Method POST -Uri "$graphRoot/deviceManagement/androidDeviceOwnerEnrollmentProfiles/$($enrollment.id)/retrieveEnrollmentTimeDeviceMembershipTarget"
-        $targetResult = if ($null -ne $targetResponse.value) { $targetResponse.value } else { $targetResponse }
-        $targets = @($targetResult.enrollmentTimeDeviceMembershipTargetValidationStatuses)
-        $targetPresent = @($targets | Where-Object { $_.targetId -eq $pilot.id -and $_.validationSucceeded }).Count -gt 0
-        if ($targetPresent) {
+        $targetState = Get-EnrollmentTimeTargetState -Response $targetResponse -GroupId $pilot.id
+        if ($targetState.Present) {
             Add-Outcome 'Enrollment' 'Enrollment-time pilot group' 'Present' $pilot.id
         } elseif ($Apply) {
             $setResponse = Invoke-GraphJson -Method POST -Uri "$graphRoot/deviceManagement/androidDeviceOwnerEnrollmentProfiles/$($enrollment.id)/setEnrollmentTimeDeviceMembershipTarget" -Body @{
@@ -242,9 +257,13 @@ if (-not $enrollment) {
                     targetId = $pilot.id
                 })
             }
-            $setResult = if ($null -ne $setResponse.value) { $setResponse.value } else { $setResponse }
-            if (-not $setResult.validationSucceeded) { throw 'Intune rejected the enrollment-time pilot group.' }
+            $setState = Get-EnrollmentTimeTargetState -Response $setResponse -GroupId $pilot.id
+            if (-not $setState.Succeeded) {
+                throw "Intune rejected the enrollment-time pilot group. targetValidationErrorCode: $($setState.ErrorDetail)."
+            }
             Add-Outcome 'Enrollment' 'Enrollment-time pilot group' 'Set' $pilot.id
+        } elseif ($targetState.Listed) {
+            Add-Outcome 'Enrollment' 'Enrollment-time pilot group' 'Mismatch' "Set, but Intune reports it as not valid. targetValidationErrorCode: $($targetState.ErrorDetail)"
         } else { Add-Outcome 'Enrollment' 'Enrollment-time pilot group' 'Would set' $pilot.id }
     }
 }
