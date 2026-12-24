@@ -253,8 +253,10 @@ else {
 }
 Add-Result 'ADE' 'Available ABM/ADE devices' 'Customer-supported models identified and pilot device assigned' "$($abmDevices.Count) synchronized device(s)" $(if($abmDevices.Count){'INFO'}else{'WARN'})
 foreach ($device in $abmDevices) {
-    $modelAllowed = -not $supportedModels.Count -or $device.model -in $supportedModels
-    Add-Result 'ADE devices' "Serial ending $(([string]$device.serialNumber).Substring([Math]::Max(0,([string]$device.serialNumber).Length-4)))" 'Supported model; intended profile assigned before wipe' "model=$($device.model); supported=$modelAllowed; enrollment=$($device.enrollmentState); profile=$($device.profileStatus)" $(if($modelAllowed){'INFO'}else{'FAIL'})
+    # importedAppleDeviceIdentity has no model or profileStatus property. SupportedModels is
+    # checked against the enrolled pilot devices in the Devices section instead.
+    $profileRequested = -not [string]::IsNullOrWhiteSpace([string]$device.requestedEnrollmentProfileId)
+    Add-Result 'ADE devices' "Serial ending $(([string]$device.serialNumber).Substring([Math]::Max(0,([string]$device.serialNumber).Length-4)))" 'Intended profile assigned before wipe' "platform=$($device.platform); enrollment=$($device.enrollmentState); profileRequested=$profileRequested" 'INFO'
 }
 
 # Groups
@@ -432,7 +434,6 @@ else {
     Test-Value 'Wi-Fi' 'Visible SSID' 'False' ([bool]$wifi.connectWhenNetworkNameIsHidden)
     Test-Value 'Wi-Fi' 'No proxy' 'none' $wifi.proxySettings
     Test-Value 'Wi-Fi' 'Private MAC remains enabled' 'False' ([bool]$wifi.disableMacAddressRandomization)
-    Test-Value 'Wi-Fi' 'PSK configured without disclosure' 'True' ([bool]$wifi.preSharedKeyIsSet)
     if($pilot){$a=@(Get-GraphCollection "$graphRoot/deviceManagement/deviceConfigurations/$($wifi.id)/assignments");Test-ExactPilotAssignment 'Wi-Fi' 'Exact assignment scope' $a $pilot.id $expectConfiguration}
 }
 

@@ -449,10 +449,11 @@ try {
     } elseif ($RotateWifiKey) {
         Invoke-GraphJson -Method PATCH -Uri "$graphRoot/deviceManagement/deviceConfigurations/$($wifi.id)" -Body $wifiBody | Out-Null
         $readBack = Invoke-GraphJson -Method GET -Uri "$graphRoot/deviceManagement/deviceConfigurations/$($wifi.id)"
-        if ($readBack.'@odata.type' -ne '#microsoft.graph.iosWiFiConfiguration' -or $readBack.wiFiSecurityType -ne 'wpa2Personal' -or -not $readBack.connectAutomatically -or $readBack.connectWhenNetworkNameIsHidden -or $readBack.ssid -ne [string]$config.Wifi.Ssid -or $readBack.proxySettings -ne 'none' -or [bool]$readBack.disableMacAddressRandomization -or -not $readBack.preSharedKeyIsSet) {
+        if ($readBack.'@odata.type' -ne '#microsoft.graph.iosWiFiConfiguration' -or $readBack.wiFiSecurityType -ne 'wpa2Personal' -or -not $readBack.connectAutomatically -or $readBack.connectWhenNetworkNameIsHidden -or $readBack.ssid -ne [string]$config.Wifi.Ssid -or $readBack.proxySettings -ne 'none' -or [bool]$readBack.disableMacAddressRandomization) {
             throw 'Wi-Fi rotation read-back verification failed.'
         }
-        Add-Outcome 'Wi-Fi' $wifiName 'Updated and verified' 'PSK rotated; secret not displayed'
+        # iosWiFiConfiguration has no preSharedKeyIsSet property, so only the non-secret settings can be read back.
+        Add-Outcome 'Wi-Fi' $wifiName 'Updated; settings verified' 'New PSK sent; Graph reports no key state for iOS Wi-Fi; secret not displayed'
     } else {
         $correct = $wifi.wiFiSecurityType -eq 'wpa2Personal' -and [bool]$wifi.connectAutomatically -and -not [bool]$wifi.connectWhenNetworkNameIsHidden -and $wifi.ssid -eq [string]$config.Wifi.Ssid -and $wifi.networkName -eq [string]$config.Wifi.NetworkName -and $wifi.proxySettings -eq 'none' -and -not [bool]$wifi.disableMacAddressRandomization
         Add-Outcome 'Wi-Fi' $wifiName $(if ($correct) { 'Present' } else { 'Mismatch' }) "$($wifi.'@odata.type'); $($wifi.wiFiSecurityType); auto=$($wifi.connectAutomatically); hidden=$($wifi.connectWhenNetworkNameIsHidden)"

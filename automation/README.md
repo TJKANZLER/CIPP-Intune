@@ -107,9 +107,14 @@ Copy `ios-corporate.example.config` outside the public repository. Fill in names
 never put APNs certificate material, ADE `.p7m` files, Apps and Books token files,
 Wi-Fi keys or enrollment payloads in JSON or Git.
 
+`AdeTokenName` must match the ADE token's name exactly as Intune shows it (Graph
+`tokenName` on the token object).
+
 Record the exact existing group object IDs in `GroupObjectIds`; the audit rejects a
 same-named replacement. `SupportedModels` is an explicit allow-list of the exact
-model strings returned by Intune. Set `PrerequisiteMaxSyncAgeDays` (normally `7`)
+model strings returned by Intune. It is checked against the enrolled pilot
+devices only: the Apple Business Manager device list that Graph returns has no
+model field, so those audit rows are informational. Set `PrerequisiteMaxSyncAgeDays` (normally `7`)
 to the maximum acceptable age of a successful ADE or Apps and Books sync. Record a
 named Apple-account custodian and renewal reminders under `RenewalOwnership`.
 
