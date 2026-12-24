@@ -38,14 +38,14 @@ The import script reuses the CIPP app registration already set up for the CIPP M
 | File | Covers | Settings |
 |---|---|---|
 | `10-win-sc-defender-antivirus.json` | Defender AV: real-time/behaviour monitoring, cloud protection, PUA, network protection, scan schedule, remediation actions | 31 |
-| `11-win-sc-asr-rules-audit.json` | All 18 ASR rules in **audit** mode | 20 |
-| `12-win-sc-asr-rules-enforced.json` | ASR rules **enforcing** (13 block / 3 warn / 2 audit) | 20 |
-| `13-win-sc-firewall.json` | Firewall on all 3 profiles, inbound blocked, stealth mode, dropped-packet logging | 31 |
+| `11-win-sc-asr-rules-audit.json` | All 18 ASR rules in **audit** mode; Controlled Folder Access in audit mode | 20 |
+| `12-win-sc-asr-rules-enforced.json` | ASR rules **enforcing** (13 block / 3 warn / 2 audit). Controlled Folder Access stays in **audit** mode; this policy does not enforce it | 20 |
+| `13-win-sc-firewall.json` | Firewall on all 3 profiles, inbound blocked, stealth mode, logging of dropped packets **and successful connections** | 31 |
 | `14-win-sc-bitlocker.json` | Silent OS-disk encryption, recovery key to Entra ID | 25 |
 | `15-win-sc-windows-hello.json` | Windows Hello for Business PIN/biometrics, TPM required | 7 |
 | `16-win-sc-security-hardening.json` | Legacy protocol/cipher restrictions, PowerShell logging | 96 |
-| `17-win-sc-credential-guard.json` | Credential Guard, HVCI, VBS, LSA protection | 8 |
-| `18-win-sc-laps.json` | Windows LAPS: Entra escrow, seven-day rotation, post-use reset/logoff | 6 |
+| `17-win-sc-credential-guard.json` | Credential Guard, HVCI, VBS with Secure Boot **and DMA** required, LSA protection | 8 |
+| `18-win-sc-laps.json` | Windows LAPS for the built-in Administrator account (which must be enabled separately): Entra escrow, seven-day rotation, post-use reset/logoff | 6 |
 
 ### macOS Settings Catalog — derived from OpenIntuneBaseline
 
@@ -58,7 +58,7 @@ The import script reuses the CIPP app registration already set up for the CIPP M
 
 | File | Covers |
 |---|---|
-| `30-android-device-restrictions.json` | Blocks sideloading, developer options, USB file transfer, external media, personal Google accounts and screen capture; disables the kiosk-only network escape hatch; enables automatic app/system updates; enforces Play Protect and lockout-to-wipe |
+| `30-android-device-restrictions.json` | Blocks sideloading, developer options, USB file transfer, external media, personal Google accounts and screen capture; blocks Bluetooth contact sharing, NFC beam, changing the date and time, and editing policy-deployed Wi-Fi networks; blocks user factory reset; disables the kiosk-only network escape hatch; enables automatic app/system updates; enforces Play Protect and lockout-to-wipe |
 | `31-android-launcher-branding.json` | Makes Microsoft Launcher the managed home experience for single-user fully managed devices; applies and locks a tenant-specific wallpaper; disables the personalised feed and locks dock/search placement |
 | `IntuneTemplate/32-android-edge-browser.json` | Requests Edge as the default browser; locks a focused new-tab page; removes first-run, Copilot, My Apps and personalisation prompts; enables HTTPS, SmartScreen/PUA protection and authenticated password autofill |
 
@@ -98,11 +98,11 @@ Company Portal and all other iOS apps must come from Apple Business Manager Apps
 
 **Wave 2 — remediate with a pilot group first.** BitLocker, Windows Hello, OS hardening, Credential Guard, Windows LAPS, macOS FileVault/Gatekeeper, Android restrictions, Android Launcher branding, the Edge mobile baseline, supervised iOS restrictions and Apple DDM updates. Each can visibly change behavior or depends on hardware:
 - **BitLocker** — confirm the recovery key actually lands in Entra ID on a pilot device. A device that encrypts without a retrievable key is a support incident waiting to happen.
-- **Credential Guard / HVCI** — needs VBS-capable hardware and can break old kernel-mode drivers. The baseline uses the remotely reversible **without UEFI lock** values.
-- **Windows LAPS** — confirm a local administrator account exists, passwords escrow to Entra ID, and recovery roles are least-privileged.
+- **Credential Guard / HVCI** — needs VBS-capable hardware and can break old kernel-mode drivers. The baseline uses the remotely reversible **without UEFI lock** values. It sets *Require Platform Security Features* to **Secure Boot and DMA** (`requireplatformsecurityfeatures_3`), so it needs an IOMMU. Microsoft: "Any computer without IOMMUs will not have VBS or memory integrity protection". On hardware or virtual machines without one, VBS does not run and Credential Guard and memory integrity give no protection even though the policy is assigned. Confirm on every pilot hardware model, and on any virtual desktops in scope, that VBS is actually running before relying on this policy or turning on the VBS compliance checks.
+- **Windows LAPS** — the policy names no account and does not turn on automatic account management, so Windows LAPS manages the built-in local Administrator account. The policy does not enable that account. The managed account must be **enabled** on the device to be usable for recovery; an account that merely exists is not enough. Confirm on a pilot device that the managed account is enabled, its password escrows to Entra ID and can be used to sign in, and recovery roles are least-privileged.
 - **macOS FileVault** — the policy turns FileVault on, forces enablement in Setup Assistant and sets **Defer = Enabled**. Defer is added by this baseline (`build.py`); the upstream policy does not set it. Microsoft's guidance: "Defer = Enabled (required for successful FileVault application)" and "The Defer setting must be configured to Enabled to successfully enable FileVault in Setup Assistant for devices running macOS 14.4." This policy has not been deployed from this repository, so prove it on a pilot Mac before wider assignment: FileVault turns on, the disk encrypts and the recovery key is retrievable in Intune. The policy leaves *Defer Dont Ask At User Logout* and *Defer Force At User Login Max Bypass Attempts* unset; decide them from the pilot result.
 - **OS hardening** (96 settings) — explicitly test legacy NAS/scanners because the minimum SMB dialect is 3.0. It also blocks adding/removing provisioning packages after policy applies.
-- **Android restrictions** — several are user-visible; check them against how the handhelds are actually used.
+- **Android restrictions** — several are user-visible; check them against how the handhelds are actually used. In particular the policy blocks Bluetooth contact sharing (`bluetoothBlockContactSharing`), NFC beam, date/time changes and edits to policy-deployed Wi-Fi: test in-vehicle hands-free contact lists with the drivers' phones before assigning beyond the pilot.
 - **Android Launcher and branding** — single-user fully managed devices only. Assign Microsoft Launcher as Required and define the tenant's `androidwallpaperurl` CIPP variable before deploying the policy.
 - **Android Microsoft Edge** — approve and require Edge first, then define `androidedgeappid`. The default-browser policy registers Edge where Android permits it; some devices still require one user confirmation. Test business sites and password autofill on the pilot.
 - **iOS/iPadOS supervised restrictions** — use ADE and supervision. Test Outlook contact export, managed/unmanaged data flow, USB Files access, AirDrop, screenshots, personal Apple Account and recovery workflows before changing the documented core decisions.
