@@ -144,6 +144,14 @@ function Get-OrCreateSecurityGroup {
     return $group
 }
 
+function Test-DirectGroupTarget {
+    # True only for an include assignment to the group. An exclusionGroupAssignmentTarget
+    # carries the same groupId and must not be read as "assigned".
+    param($Assignment, [Parameter(Mandatory)][string]$GroupId)
+    return $Assignment.target.groupId -eq $GroupId -and
+        ([string]$Assignment.target.'@odata.type').TrimStart('#') -eq 'microsoft.graph.groupAssignmentTarget'
+}
+
 function Ensure-GroupAssignment {
     param(
         [Parameter(Mandatory)][string]$AssignmentsUri,
@@ -153,9 +161,13 @@ function Ensure-GroupAssignment {
         [Parameter(Mandatory)][string]$Label
     )
     $assignments = @(Get-GraphCollection $AssignmentsUri)
-    $existing = @($assignments | Where-Object {
-        $_.target.groupId -eq $GroupId -and ($Kind -eq 'Policy' -or $_.intent -eq $Intent)
-    })
+    $sameGroupId = @($assignments | Where-Object { $_.target.groupId -eq $GroupId })
+    $direct = @($sameGroupId | Where-Object { Test-DirectGroupTarget $_ $GroupId })
+    if ($sameGroupId.Count -ne $direct.Count) {
+        Add-Outcome 'Assignments' $Label 'Mismatch' 'The group is used by an exclusion or unsupported target; resolve it before rerunning'
+        return
+    }
+    $existing = @($direct | Where-Object { $Kind -eq 'Policy' -or $_.intent -eq $Intent })
     if ($existing.Count -gt 0) {
         Add-Outcome 'Assignments' $Label 'Present' $(if ($Intent) { $Intent } else { 'assigned' })
         return
@@ -184,7 +196,7 @@ function Ensure-GroupAssignment {
     }
     Invoke-GraphJson -Method POST -Uri $AssignmentsUri -Body $body | Out-Null
     $verified = @(Get-GraphCollection $AssignmentsUri | Where-Object {
-        $_.target.groupId -eq $GroupId -and ($Kind -eq 'Policy' -or $_.intent -eq $Intent)
+        (Test-DirectGroupTarget $_ $GroupId) -and ($Kind -eq 'Policy' -or $_.intent -eq $Intent)
     })
     if ($verified.Count -eq 0) { throw "Assignment verification failed for '$Label'." }
     Add-Outcome 'Assignments' $Label 'Added' $(if ($Intent) { $Intent } else { 'assigned' })
@@ -284,8 +296,13 @@ foreach ($policyCheck in @(
     Add-Outcome 'CIPP policies' $policyCheck.Label $(if ($policyCheck.Value) { 'Present' } else { 'Missing' }) $(if ($policyCheck.Value) { $policyCheck.Value.id } else { 'Deploy through the CIPP Android standards package' })
     if ($policyCheck.Value -and $pilot) {
         $policyAssignments = @(Get-GraphCollection "$($policyCheck.Uri)/$($policyCheck.Value.id)/assignments")
-        $assigned = $policyAssignments.target.groupId -contains $pilot.id
-        Add-Outcome 'CIPP assignments' "$($policyCheck.Label) -> Pilot" $(if ($assigned) { 'Present' } else { 'Missing' }) $(if ($assigned) { $pilot.id } else { 'Enable assignment verification/remediation in the CIPP Standards template' })
+        $pilotTargets = @($policyAssignments | Where-Object { $_.target.groupId -eq $pilot.id })
+        $assigned = @($pilotTargets | Where-Object { Test-DirectGroupTarget $_ $pilot.id }).Count -gt 0
+        if ($pilotTargets.Count -gt 0 -and -not $assigned) {
+            Add-Outcome 'CIPP assignments' "$($policyCheck.Label) -> Pilot" 'Mismatch' 'The pilot group is used by an exclusion or unsupported target, not an include assignment'
+        } else {
+            Add-Outcome 'CIPP assignments' "$($policyCheck.Label) -> Pilot" $(if ($assigned) { 'Present' } else { 'Missing' }) $(if ($assigned) { $pilot.id } else { 'Enable assignment verification/remediation in the CIPP Standards template' })
+        }
     }
 }
 
