@@ -78,7 +78,8 @@ function Add-Outcome {
 }
 
 function Get-OneByDisplayName {
-    param([Parameter(Mandatory)][object[]]$Items, [Parameter(Mandatory)][string]$DisplayName, [Parameter(Mandatory)][string]$Kind)
+    # A tenant can legitimately return no objects of a kind yet, so an empty collection must bind.
+    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Items, [Parameter(Mandatory)][string]$DisplayName, [Parameter(Mandatory)][string]$Kind)
     $matches = @($Items | Where-Object displayName -eq $DisplayName)
     if ($matches.Count -gt 1) { throw "$Kind '$DisplayName' has $($matches.Count) matches. Resolve duplicates before rerunning." }
     return $matches | Select-Object -First 1
