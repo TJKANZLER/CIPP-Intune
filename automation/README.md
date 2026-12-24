@@ -82,7 +82,10 @@ Without `-Apply` nothing is written. With it, the script:
   list does not already contain it;
 - creates the Wi-Fi profile, rewrites it on `-RotateWifiKey`, and assigns it to
   the pilot group;
-- adds the configured app assignments to the Drivers and Office groups.
+- adds the configured app assignments to the Drivers and Office groups. These
+  are the only two app targets the script accepts: an `Apps` entry with
+  `"Group": "Pilot"` is rejected. Assign Microsoft Launcher and Microsoft Edge
+  to the pilot group yourself in Intune.
 
 The OS floor, patch floor and FRP account are therefore held in two places: the
 CIPP tenant variables and this configuration file. Keep them identical. If they
@@ -96,6 +99,8 @@ write an empty Factory Reset Protection account.
 ## Per-tenant manual decisions
 
 - Approve the required applications in Managed Google Play, then sync Intune.
+- Assign Microsoft Launcher and Microsoft Edge as Required to the pilot group in
+  Intune. The bootstrap only assigns apps to the Drivers and Office groups.
 - Create/export the fully managed enrollment QR or configure Zero-touch/Knox.
 - Decide who belongs in the Drivers and Office groups.
 - Pilot Conditional Access in report-only before requiring compliant devices.
@@ -199,15 +204,25 @@ further group the bootstrap reports a mismatch and `-Apply` refuses, including
 When `-Apply` stops on a policy prerequisite, any missing security groups have
 already been created in that run; the error message names them.
 
-The script creates only missing static groups, a correctly typed iOS Basic WPA2
-Personal Wi-Fi profile and reviewed app assignments. Required apps default to
-`isRemovable: false`; Available apps default to `isRemovable: true`, with an optional
-per-app `IsRemovable` boolean override in the tenant configuration. It refuses duplicate display
-names, verifies every write, never changes CIPP-owned policy content, and stops
-before writing when an Apple prerequisite is absent. ADE token upload, Apple device
-assignment, Apps and Books token upload/app acquisition, Company Portal selection
-in the enrollment profile, and optional wallpaper image upload remain manual Apple
-or Intune portal steps.
+With `-Apply` the script creates only: missing static groups; the optional
+wallpaper profile when `Wallpaper` is configured (it uploads the image from
+`Wallpaper.ImagePath` and updates the profile when the image or location
+changes); a correctly typed iOS Basic WPA2 Personal Wi-Fi profile; the
+pilot-group assignments of those two profiles; and the reviewed app assignments.
+Required apps default to `isRemovable: false`; Available apps default to
+`isRemovable: true`, with an optional per-app `IsRemovable` boolean override in
+the tenant configuration.
+
+It refuses duplicate display names, never changes CIPP-owned policy content, and
+stops before writing when an Apple prerequisite is absent. After writing it reads
+back the wallpaper profile (including the image hash), the Wi-Fi profile's
+non-secret settings and each new assignment. A newly created group is not read
+back, and Graph exposes no key state for an iOS Wi-Fi profile, so a rotated key
+cannot be confirmed from the tenant; test it on a device.
+
+ADE token upload, Apple device assignment, Apps and Books token upload/app
+acquisition and Company Portal selection in the enrollment profile remain manual
+Apple or Intune portal steps. Wallpaper upload is not one of them.
 
 Run the deep audit at every gate:
 
