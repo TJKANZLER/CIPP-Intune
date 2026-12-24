@@ -132,8 +132,10 @@ updated and working.
 | macOS Configuration | FileVault; Gatekeeper and Firewall | Encrypts the Mac, stores its recovery key in Intune, enables the firewall and restricts untrusted applications. |
 | macOS Compliance | macOS Compliance | Checks FileVault, firewall, System Integrity Protection, Gatekeeper and supported macOS version. |
 
-Confirm the FileVault recovery key is visible in Intune before expanding beyond
-the pilot.
+Prove FileVault on a pilot Mac before expanding beyond the pilot: FileVault
+turns on, the disk encrypts and the recovery key is visible in Intune. The
+policy enables FileVault in Setup Assistant with Microsoft's required **Defer**
+setting; that combination has not yet been deployed from this repository.
 
 ## What every individual policy does
 

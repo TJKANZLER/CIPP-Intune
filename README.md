@@ -51,7 +51,7 @@ The import script reuses the CIPP app registration already set up for the CIPP M
 
 | File | Covers | Settings |
 |---|---|---|
-| `20-macos-sc-filevault.json` | FileVault with recovery key escrow to Intune | 8 |
+| `20-macos-sc-filevault.json` | FileVault enabled in Setup Assistant with **Defer** on, recovery key escrow to Intune, six-month key rotation, user cannot turn FileVault off | 9 |
 | `21-macos-sc-gatekeeper-firewall.json` | Application firewall + Gatekeeper / System Policy Control + XProtect sample submission | 8 |
 
 ### Android Enterprise fully managed bundle — hand-authored
@@ -100,6 +100,7 @@ Company Portal and all other iOS apps must come from Apple Business Manager Apps
 - **BitLocker** — confirm the recovery key actually lands in Entra ID on a pilot device. A device that encrypts without a retrievable key is a support incident waiting to happen.
 - **Credential Guard / HVCI** — needs VBS-capable hardware and can break old kernel-mode drivers. The baseline uses the remotely reversible **without UEFI lock** values.
 - **Windows LAPS** — confirm a local administrator account exists, passwords escrow to Entra ID, and recovery roles are least-privileged.
+- **macOS FileVault** — the policy turns FileVault on, forces enablement in Setup Assistant and sets **Defer = Enabled**. Defer is added by this baseline (`build.py`); the upstream policy does not set it. Microsoft's guidance: "Defer = Enabled (required for successful FileVault application)" and "The Defer setting must be configured to Enabled to successfully enable FileVault in Setup Assistant for devices running macOS 14.4." This policy has not been deployed from this repository, so prove it on a pilot Mac before wider assignment: FileVault turns on, the disk encrypts and the recovery key is retrievable in Intune. The policy leaves *Defer Dont Ask At User Logout* and *Defer Force At User Login Max Bypass Attempts* unset; decide them from the pilot result.
 - **OS hardening** (96 settings) — explicitly test legacy NAS/scanners because the minimum SMB dialect is 3.0. It also blocks adding/removing provisioning packages after policy applies.
 - **Android restrictions** — several are user-visible; check them against how the handhelds are actually used.
 - **Android Launcher and branding** — single-user fully managed devices only. Assign Microsoft Launcher as Required and define the tenant's `androidwallpaperurl` CIPP variable before deploying the policy.

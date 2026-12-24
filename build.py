@@ -168,6 +168,34 @@ DROP_SETTING_IDS = {
 }
 DROP = object()
 
+# Choice settings that upstream leaves unconfigured and this baseline adds. Each entry is
+# {group collection settingDefinitionId: [(child settingDefinitionId, choice option id), ...]}.
+# The child is appended to every value of that group unless upstream already carries it.
+ADD_GROUP_CHOICE_CHILDREN = {
+    # Microsoft's FileVault guidance: "Defer = Enabled (required for successful FileVault
+    # application)" and "The Defer setting must be configured to Enabled to successfully
+    # enable FileVault in Setup Assistant for devices running macOS 14.4." The upstream policy
+    # sets ForceEnableInSetupAssistant without Defer. The only catalog option is "Enabled".
+    "com.apple.mcx.filevault2_com.apple.mcx.filevault2": [
+        ("com.apple.mcx.filevault2_defer", "com.apple.mcx.filevault2_defer_true"),
+    ],
+}
+
+
+def choice_instance(setting_id, option_id):
+    """A plain Settings Catalog choice instance, in the shape the cleaned exports use."""
+    return {
+        "@odata.type": "#microsoft.graph.deviceManagementConfigurationChoiceSettingInstance",
+        "settingDefinitionId": setting_id,
+        "settingInstanceTemplateReference": None,
+        "choiceSettingValue": {
+            "@odata.type": "#microsoft.graph.deviceManagementConfigurationChoiceSettingValue",
+            "settingValueTemplateReference": None,
+            "value": option_id,
+            "children": [],
+        },
+    }
+
 # Graph response scaffolding and tenant-specific state. None of it belongs in a
 # portable template; several fields actively break cross-tenant import.
 STRIP_KEYS = {
@@ -221,6 +249,16 @@ def apply_local_overrides(node):
         out["choiceSettingValue"]["value"] = CHOICE_OVERRIDES[setting_id]
     if setting_id in SIMPLE_OVERRIDES and isinstance(out.get("simpleSettingValue"), dict):
         out["simpleSettingValue"]["value"] = SIMPLE_OVERRIDES[setting_id]
+    if setting_id in ADD_GROUP_CHOICE_CHILDREN:
+        group_values = out.get("groupSettingCollectionValue")
+        if not isinstance(group_values, list) or not group_values:
+            raise RuntimeError(f"{setting_id}: expected a group collection to add settings to")
+        for group_value in group_values:
+            children = group_value.setdefault("children", [])
+            present = {child.get("settingDefinitionId") for child in children if isinstance(child, dict)}
+            for child_id, option_id in ADD_GROUP_CHOICE_CHILDREN[setting_id]:
+                if child_id not in present:
+                    children.append(choice_instance(child_id, option_id))
     return out
 
 

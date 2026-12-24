@@ -22,6 +22,7 @@ Checks performed:
  10. separate hand-authored policies for the same Graph resource do not configure the same setting
  11. the embedded Microsoft Edge managed-app payload has the expected package, keys and value types
  12. the supervised iOS restrictions and declarative update policy preserve their safety-critical posture
+ 13. the macOS FileVault policy keeps Defer enabled alongside enablement in Setup Assistant
 
 Run:  python3 validate.py
       python3 validate.py --refresh   # force fresh Microsoft/CIPP schema data
@@ -549,6 +550,18 @@ def check_generated(catalog):
                     )
 
             print(f"  ok  {path.name}  ({len(instances)} settings, {data['platforms']})")
+
+            if path.name == "20-macos-sc-filevault.json":
+                # Microsoft: "Defer = Enabled (required for successful FileVault application)".
+                choices = {
+                    item["settingDefinitionId"]: (item.get("choiceSettingValue") or {}).get("value")
+                    for item in instances
+                }
+                if choices.get("com.apple.mcx.filevault2_defer") != "com.apple.mcx.filevault2_defer_true":
+                    problems.append(
+                        f"{path.name}: FileVault Defer must be enabled "
+                        "(com.apple.mcx.filevault2_defer_true) - re-run build.py"
+                    )
 
             if path.name == "34-ios-managed-software-updates.json":
                 if data.get("technologies") != "mdm,appleRemoteManagement":

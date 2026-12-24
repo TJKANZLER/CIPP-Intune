@@ -57,6 +57,17 @@
                   "value": "com.apple.mcx.filevault2_recoverykeyrotationinmonths_6",
                   "children": []
                 }
+              },
+              {
+                "@odata.type": "#microsoft.graph.deviceManagementConfigurationChoiceSettingInstance",
+                "settingDefinitionId": "com.apple.mcx.filevault2_defer",
+                "settingInstanceTemplateReference": null,
+                "choiceSettingValue": {
+                  "@odata.type": "#microsoft.graph.deviceManagementConfigurationChoiceSettingValue",
+                  "settingValueTemplateReference": null,
+                  "value": "com.apple.mcx.filevault2_defer_true",
+                  "children": []
+                }
               }
             ]
           }

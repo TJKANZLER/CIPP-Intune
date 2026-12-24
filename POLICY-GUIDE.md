@@ -57,7 +57,7 @@ tenant-specific objects without storing their secrets here.
 
 | File | Wave | What it does | Pilot evidence and cautions |
 |---|---:|---|---|
-| `20-macos-sc-filevault.json` | 2 | Enables FileVault and escrows the personal recovery key to Intune. | Prove the key is visible and retrievable before broad assignment. Test existing encrypted devices and institutional recovery procedures. |
+| `20-macos-sc-filevault.json` | 2 | Enables FileVault, forces enablement in Setup Assistant with **Defer** enabled, escrows the personal recovery key to Intune, rotates it every six months and stops the user turning FileVault off. | Must be proven on a pilot Mac before wider assignment: Defer is a local addition and this policy has not been deployed from this repository. Prove FileVault turns on, the disk encrypts and the key is visible and retrievable. Test existing encrypted devices and institutional recovery procedures. The logout-prompt and maximum-bypass Defer options are not set. |
 | `21-macos-sc-gatekeeper-firewall.json` | 2 | Enables the application firewall, Gatekeeper/System Policy Control and XProtect sample submission. | Test signed line-of-business applications, inbound services, remote support and approved security tooling. |
 | `04-compliance-macos.json` | 3 | Evaluates FileVault, firewall, System Integrity Protection, Gatekeeper and the tenant's supported macOS floor. | Configure and verify FileVault/Gatekeeper first, then set a supported version and review Conditional Access. |
 
