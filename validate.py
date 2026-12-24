@@ -28,6 +28,10 @@ Run:  python3 validate.py
 
 Schemas are fetched from the public microsoft-graph-docs-contrib repo and cached in
 .schema-cache/. Delete that directory to force a refresh.
+
+With --refresh, a download that fails is an error: the run exits non-zero and does
+not report the policies as valid, because they were only checked against the old
+cached copy. Without --refresh, a failed refresh of an expired cache is a warning.
 """
 
 import argparse
@@ -118,6 +122,10 @@ EDGE_STRING_SETTINGS = {
 EDGE_CIPP_TEMPLATE_GUID = "1512f9e1-09af-5411-b1c5-febc1d8af922"
 
 
+# URLs that an explicit --refresh could not download. main() fails the run if any exist.
+REFRESH_FAILURES = []
+
+
 def cached_download(url, cached, refresh=False, max_age_hours=24):
     CACHE.mkdir(exist_ok=True)
     stale = not cached.exists() or time.time() - cached.stat().st_mtime > max_age_hours * 3600
@@ -128,6 +136,8 @@ def cached_download(url, cached, refresh=False, max_age_hours=24):
         except Exception:
             if not cached.exists():
                 raise
+            if refresh:
+                REFRESH_FAILURES.append(url)
             print(f"  warning: refresh failed for {url}; using cached copy", file=sys.stderr)
     return cached.read_text(encoding="utf-8")
 
@@ -667,6 +677,15 @@ def main():
         print(f"\n{len(problems)} problem(s):", file=sys.stderr)
         for p in problems:
             print(f"  - {p}", file=sys.stderr)
+    if REFRESH_FAILURES:
+        print(
+            f"\n--refresh could not download {len(REFRESH_FAILURES)} source(s); "
+            "the checks above used the old cached copy:",
+            file=sys.stderr,
+        )
+        for url in REFRESH_FAILURES:
+            print(f"  - {url}", file=sys.stderr)
+    if problems or REFRESH_FAILURES:
         return 1
     print("\nAll policies valid.")
     return 0
