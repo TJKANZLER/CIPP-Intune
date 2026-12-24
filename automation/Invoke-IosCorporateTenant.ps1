@@ -1,3 +1,5 @@
+#Requires -Version 7.0
+
 <#
 .SYNOPSIS
     Plans or applies tenant-specific Apple corporate-device bootstrap objects.

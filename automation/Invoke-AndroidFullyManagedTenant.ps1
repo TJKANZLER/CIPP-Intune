@@ -34,7 +34,11 @@
 
 .EXAMPLE
     ./automation/Invoke-AndroidFullyManagedTenant.ps1 -ConfigPath ./tenant.json -Apply
-    Applies missing tenant-specific configuration and verifies each write.
+    Applies missing tenant-specific configuration. New group assignments are read back
+    after they are added, and Intune's validation result is checked when the
+    enrollment-time group is set. The other writes (group creation, enrollment name
+    template, compliance floors and actions, FRP account, Wi-Fi profile) are not read
+    back; rerun without -Apply to confirm them.
 #>
 [CmdletBinding(PositionalBinding = $false)]
 param(

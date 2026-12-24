@@ -1,19 +1,23 @@
+#Requires -Version 7.0
+
 <#
 .SYNOPSIS
     Bulk-import this baseline's policies into CIPP as Intune Templates.
 
 .DESCRIPTION
-    Reads manifest.cipp and POSTs each policy to CIPP's AddIntuneTemplate endpoint, so the
-    18 policies land as reusable templates in one pass instead of 18 rounds of copy-paste
-    through the CIPP UI.
+    Reads manifest.cipp and POSTs each policy to CIPP's AddIntuneTemplate endpoint, so every
+    policy in the manifest lands as a reusable template in one pass instead of one round of
+    copy-paste through the CIPP UI per policy.
 
     Authentication reuses the CIPP app registration already configured for the CIPP MCP
     bridge (~/.local/share/cipp-mcp/config.json on Linux). No new secret is created or
     stored. The client secret stays AES-encrypted at rest and is decrypted only in memory
     for the token request.
 
-    This writes to CIPP. It defaults to -WhatIf: nothing is sent until you pass
-    -Execute explicitly.
+    This writes to CIPP. It is a dry run by default: nothing is sent until you pass
+    -Execute explicitly. (The script has no -WhatIf parameter.)
+
+    Requires PowerShell 7.
 
 .PARAMETER ConfigPath
     Path to the cipp-mcp config.json. Defaults to the standard per-user location.
@@ -25,10 +29,16 @@
     Prepended to each template's display name in CIPP. Use this to make the client-specific
     set distinguishable from the generic baseline, e.g. -Prefix 'Contoso '.
 
-    .PARAMETER Only
-    Import just the named files (matched on the manifest 'file' value). Repeatable.
+    The prefix changes the CIPP template name only; the policy JSON is stored unmodified. For
+    Settings Catalog templates (files 10-21 and 34) CIPP names the deployed Intune policy from
+    the "name" inside that JSON, so the policy in the tenant keeps its unprefixed baseline name.
 
-    .PARAMETER ExistingAction
+.PARAMETER Only
+    Import just the named files. Each value must equal the manifest 'file' value exactly,
+    including any folder, e.g. IntuneTemplate/32-android-edge-browser.json. Give several files
+    as one comma-separated list (-Only a.json,b.json); the parameter cannot be repeated.
+
+.PARAMETER ExistingAction
     What to do when CIPP already contains a template with the resolved display name. The default,
     Fail, aborts before creating anything. Skip supports safe resume after a partial run. Duplicate
     is an explicit escape hatch when a same-named second copy is genuinely intended.
@@ -39,13 +49,17 @@
 
 .EXAMPLE
     ./Import-CippIntuneTemplates.ps1 -Execute
-    Creates all 18 templates in CIPP under their generic baseline names.
+    Creates a template in CIPP for every policy in the manifest, under the generic baseline names.
 
-    .EXAMPLE
+.EXAMPLE
     ./Import-CippIntuneTemplates.ps1 -Execute -Prefix 'Contoso - ' -Only 01-compliance-windows.json
     Creates a single client-specific template.
 
-    .EXAMPLE
+.EXAMPLE
+    ./Import-CippIntuneTemplates.ps1 -Only IntuneTemplate/32-android-edge-browser.json
+    Dry run for the one policy that lives in a subfolder; -Only needs the manifest path.
+
+.EXAMPLE
     ./Import-CippIntuneTemplates.ps1 -Execute -ExistingAction Skip
     Safely resumes a partial import by skipping display names already stored in CIPP.
 

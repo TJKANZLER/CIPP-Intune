@@ -1,3 +1,5 @@
+#Requires -Version 7.0
+
 <#
 .SYNOPSIS
     Deep read-only audit for an Apple corporate iOS/iPadOS Intune rollout.

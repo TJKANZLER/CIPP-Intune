@@ -156,7 +156,7 @@ the pilot.
 | `21-macos-sc-gatekeeper-firewall.json` | Enables Mac firewall, Gatekeeper and XProtect reporting. |
 | `30-android-device-restrictions.json` | Blocks unsafe Android device features and requires the corporate PIN. |
 | `31-android-launcher-branding.json` | Applies Microsoft Launcher layout and corporate wallpaper. |
-| `32-android-edge-browser.json` | Configures the managed Android Edge browser. |
+| `IntuneTemplate/32-android-edge-browser.json` | Configures the managed Android Edge browser. This is the only policy in a subfolder; the import script's `-Only` needs the full path shown here. |
 | `33-ios-supervised-device-restrictions.json` | Applies corporate supervised-device restrictions to iPhone/iPad. |
 | `34-ios-managed-software-updates.json` | Enforces the latest supported Apple update after seven days. |
 
