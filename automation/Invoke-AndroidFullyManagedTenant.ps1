@@ -85,6 +85,18 @@ function Get-OneByDisplayName {
     return $matches | Select-Object -First 1
 }
 
+function Get-OneManagedGooglePlayAppByDisplayName {
+    # mobileApps holds every platform's apps, and names such as "Microsoft Edge" repeat across
+    # them. Only the Android managed-store types are Managed Google Play apps.
+    param([AllowEmptyCollection()][object[]]$Items, [string]$DisplayName)
+    $matches = @($Items | Where-Object {
+        $_.displayName -eq $DisplayName -and
+        $_.'@odata.type' -in @('#microsoft.graph.androidManagedStoreApp', '#microsoft.graph.androidManagedStoreWebApp')
+    })
+    if ($matches.Count -gt 1) { throw "Managed Google Play app '$DisplayName' has $($matches.Count) Android managed-store matches. Resolve duplicates before rerunning." }
+    return $matches | Select-Object -First 1
+}
+
 function Get-OrCreateSecurityGroup {
     param([Parameter(Mandatory)][string]$DisplayName)
     $escaped = Escape-ODataString $DisplayName
@@ -389,7 +401,7 @@ $apps = @(Get-GraphCollection "$graphRoot/deviceAppManagement/mobileApps")
 foreach ($wanted in @($config.Apps)) {
     if ($wanted.Group -notin @('Drivers', 'Office')) { throw "App '$($wanted.DisplayName)' has invalid Group '$($wanted.Group)'." }
     if ($wanted.Intent -notin @('required', 'available')) { throw "App '$($wanted.DisplayName)' has invalid Intent '$($wanted.Intent)'." }
-    $app = Get-OneByDisplayName $apps $wanted.DisplayName 'Managed Google Play app'
+    $app = Get-OneManagedGooglePlayAppByDisplayName $apps $wanted.DisplayName
     if (-not $app) {
         Add-Outcome 'Apps' $wanted.DisplayName 'Manual prerequisite' 'Approve in Managed Google Play and sync Intune'
         continue
