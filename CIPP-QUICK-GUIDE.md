@@ -167,6 +167,10 @@ setting; that combination has not yet been deployed from this repository.
 Before running, open the Standard and check:
 
 - the correct customer is selected;
+- for Android and iPhone/iPad policies, every CIPP variable the policy needs is
+  set for this customer (the list is in [DEPLOYMENT.md](DEPLOYMENT.md), step 3).
+  CIPP does not warn you during the run: a missing variable is sent to Intune
+  as the text `%variablename%`;
 - **Do not run on schedule** is enabled;
 - every template is the intended configuration policy;
 - Assignment is the pilot group only;
@@ -179,7 +183,7 @@ Then:
 2. Wait for the CIPP task to finish.
 3. Review the Report and Remediate results.
 4. Open the customer's Intune tenant and confirm the live policies target only
-   the pilot group.
+   the pilot group, and that no setting shows a `%variablename%` placeholder.
 5. Sync the pilot device.
 6. Wait for each configuration policy to report success.
 7. Test encryption/recovery, sign-in, applications, networking, updates and the

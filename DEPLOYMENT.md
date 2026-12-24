@@ -82,10 +82,45 @@ Create the tenant-scoped CIPP variables before adding a dependent template to a
 Standard. Values must come from the customer's supported estate and live Intune
 objects; do not guess them.
 
-| Platform | Required variables |
-|---|---|
-| Android | `androidminimumosversion`, `androidminimumsecuritypatchlevel`, `androidcompliancenotificationtemplateid`, `androidfrprecoveryaccount`, `androidwallpaperurl`, `androidedgeappid` |
-| iOS/iPadOS | `iosminimumosversion`, `ioscompliancenotificationtemplateid` |
+**An unset variable is not caught by CIPP.** CIPP replaces a `%token%` only when
+a custom variable of that name exists for the tenant or globally. A token with
+no variable stays in the policy as literal text. CIPP's own template check
+describes these as variables that "do not resolve ... and would deploy
+literally" and raises it only as a warning; the Standards deployment code
+replaces variables and has no check for ones left over (CIPP source as read on
+2026-12-24). The result would be, for example, a Factory Reset Protection
+account of `%androidfrprecoveryaccount%` or a minimum OS version of
+`%iosminimumosversion%` sent to Intune. Whether Intune then rejects or stores
+that text has not been tested here. Step 5 therefore makes the variable check
+mandatory before every first run.
+
+These are all the CIPP variables the templates use. The list was produced by
+scanning every policy file for `%name%` tokens:
+
+| Variable | Template that uses it | Field it fills |
+|---|---|---|
+| `androidminimumosversion` | `02-compliance-android-fully-managed.json` | `osMinimumVersion` |
+| `androidminimumsecuritypatchlevel` | `02-compliance-android-fully-managed.json` | `minAndroidSecurityPatchLevel` |
+| `androidcompliancenotificationtemplateid` | `02-compliance-android-fully-managed.json` | `notificationTemplateId` of the 24-hour notification action |
+| `androidfrprecoveryaccount` | `30-android-device-restrictions.json` | `factoryResetDeviceAdministratorEmails` |
+| `androidwallpaperurl` | `31-android-launcher-branding.json` | `microsoftLauncherCustomWallpaperImageUrl` |
+| `androidedgeappid` | `IntuneTemplate/32-android-edge-browser.json` | `targetedMobileApps` |
+| `iosminimumosversion` | `03-compliance-ios.json` | `osMinimumVersion` |
+| `ioscompliancenotificationtemplateid` | `03-compliance-ios.json` | `notificationTemplateId` of the 24-hour notification action |
+
+No other template uses a CIPP variable. `13-win-sc-firewall.json` contains
+`%SystemRoot%` in its three firewall log paths; that is a Windows environment
+variable which must reach the device unchanged. Do not create a CIPP variable
+with that name.
+
+To regenerate the list after a repository change:
+
+```bash
+grep -rhoE '%[A-Za-z0-9_.()-]+%' --include='*.json' --exclude-dir=.schema-cache . | sort -u
+```
+
+`validate.py` fails if a policy file uses a token that is not on its allowlist,
+so this table and the allowlist change together.
 
 The Windows and macOS compliance files contain no OS version or build floor and
 have no variable for one; those two policies do not check the OS version. If the
@@ -145,6 +180,14 @@ Gatekeeper/firewall before compliance.
 
 ## 5. Pre-run review
 
+**Mandatory before the first run of any Standard that contains an Android or
+iOS/iPadOS template:** open the tenant's Custom Variables in CIPP and confirm
+that every variable listed in step 3 for the templates in that Standard exists
+for this tenant (or globally) and holds the real value. Check the spelling of
+each name against the table. CIPP does not stop a run for a missing variable;
+it sends the `%token%` text to Intune. After the run, open the live policy in
+Intune and confirm the field shows the real value and no `%`.
+
 Before clicking **Run Now**, capture the change reference and verify:
 
 - the correct customer tenant is the only tenant selected;
@@ -152,7 +195,8 @@ Before clicking **Run Now**, capture the change reference and verify:
 - the assignment is exactly the pilot group, with no exclusion or broad target;
 - **Verify assignments** is enabled;
 - **Do not run on schedule** remains enabled;
-- required tenant variables resolve to real values;
+- every tenant variable from step 3 exists and holds a real value (mandatory
+  check above);
 - no same-named live policy has an unexplained purpose or assignment;
 - compliance and compliant-device Conditional Access are still outside the
   configuration wave;
