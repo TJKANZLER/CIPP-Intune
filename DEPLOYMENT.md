@@ -87,8 +87,9 @@ objects; do not guess them.
 | Android | `androidminimumosversion`, `androidminimumsecuritypatchlevel`, `androidcompliancenotificationtemplateid`, `androidfrprecoveryaccount`, `androidwallpaperurl`, `androidedgeappid` |
 | iOS/iPadOS | `iosminimumosversion`, `ioscompliancenotificationtemplateid` |
 
-Windows and macOS version floors are tenant decisions described in the policy
-guide. Android also requires Managed Google Play, Microsoft Launcher and Edge as
+The Windows and macOS compliance files contain no OS version or build floor and
+have no variable for one; those two policies do not check the OS version. If the
+customer needs a floor, add it to a client-specific copy of the file. Android also requires Managed Google Play, Microsoft Launcher and Edge as
 app prerequisites. Apple requires healthy APNs, Automated Device Enrollment and
 Apps and Books connections before a real ADE enrollment can succeed.
 
@@ -184,14 +185,25 @@ enrollment method.
 Only run the compliance Standard after the pilot device is configured, updated,
 checking in and usable.
 
-1. Confirm the minimum OS/build and notification-template variables.
-2. Review the noncompliance actions and grace period.
-3. Review Conditional Access, emergency access and enrollment exclusions.
-4. Click **Run Now** on the compliance Standard.
-5. Confirm it is assigned only to the pilot group.
-6. Observe the complete grace period and confirm Intune and Entra agree on device
+1. For Android and iOS/iPadOS, confirm the minimum OS, patch-level and
+   notification-template variables. Windows and macOS compliance have no OS
+   floor in these files.
+2. Review the noncompliance actions and grace period. CIPP sends
+   `scheduledActionsForRule` only when it creates the compliance policy. On a
+   later run against an existing policy it leaves the actions unchanged, so
+   change the grace period or notification on the live policy in Intune.
+   The Android bootstrap is the exception: with `-Apply` it rewrites the Android
+   compliance actions itself.
+3. For Windows and macOS, warn users about the password rule (required, minimum
+   length 8, lock after 15 minutes). For Windows, Microsoft states: "Users with
+   passwords that meet the requirement are still prompted to change their
+   passwords."
+4. Review Conditional Access, emergency access and enrollment exclusions.
+5. Click **Run Now** on the compliance Standard.
+6. Confirm it is assigned only to the pilot group.
+7. Observe the complete grace period and confirm Intune and Entra agree on device
    compliance before testing access controls.
-7. Introduce any compliant-device Conditional Access policy in report-only first.
+8. Introduce any compliant-device Conditional Access policy in report-only first.
 
 ## 8. Expand and enable drift control
 

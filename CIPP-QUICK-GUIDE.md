@@ -96,7 +96,7 @@ noncompliant or combine unexpectedly with Conditional Access.
 |---|---|---|
 | Windows Wave 1 | Defender Antivirus; Firewall; ASR Audit | Turns on core protection and records risky application behaviour without ASR blocking. |
 | Windows Wave 2 | BitLocker; Windows Hello; Security Hardening; Credential Guard; LAPS | Encrypts devices, protects sign-in and credentials, hardens Windows and manages the local admin password. |
-| Windows Compliance | Windows Compliance | Checks whether Defender, firewall, TPM, encryption and boot security are healthy. |
+| Windows Compliance | Windows Compliance | Checks whether Defender, firewall, TPM, encryption and boot security are healthy, and requires a device password (minimum 8 characters, 15-minute lock). It does not check the Windows version. |
 | Windows ASR Enforcement | ASR Enforced | Blocks or warns on the risky behaviours previously observed by ASR Audit. |
 
 Run ASR Audit for at least two weeks. Remove its assignment before assigning ASR
@@ -130,7 +130,7 @@ updated and working.
 | Standard | Policies | What they do |
 |---|---|---|
 | macOS Configuration | FileVault; Gatekeeper and Firewall | Encrypts the Mac, stores its recovery key in Intune, enables the firewall and restricts untrusted applications. |
-| macOS Compliance | macOS Compliance | Checks FileVault, firewall, System Integrity Protection, Gatekeeper and supported macOS version. |
+| macOS Compliance | macOS Compliance | Checks FileVault, firewall, System Integrity Protection and Gatekeeper, and requires a password (minimum 8 characters, 15-minute lock). It does not check the macOS version. |
 
 Prove FileVault on a pilot Mac before expanding beyond the pilot: FileVault
 turns on, the disk encrypts and the recovery key is visible in Intune. The
@@ -141,10 +141,10 @@ setting; that combination has not yet been deployed from this repository.
 
 | File | Plain-English purpose |
 |---|---|
-| `01-compliance-windows.json` | Checks Windows security and encryption health. |
+| `01-compliance-windows.json` | Checks Windows security and encryption health and a password rule. No minimum version. |
 | `02-compliance-android-fully-managed.json` | Checks Android PIN, encryption, device integrity and supported versions. |
 | `03-compliance-ios.json` | Checks iOS passcode, jailbreak state and minimum version. |
-| `04-compliance-macos.json` | Checks Mac encryption, firewall, SIP, Gatekeeper and minimum version. |
+| `04-compliance-macos.json` | Checks Mac encryption, firewall, SIP, Gatekeeper and a password rule. No minimum version. |
 | `10-win-sc-defender-antivirus.json` | Configures Microsoft Defender Antivirus. |
 | `11-win-sc-asr-rules-audit.json` | Records ASR events without blocking them. |
 | `12-win-sc-asr-rules-enforced.json` | Enforces the reviewed ASR rules. |
@@ -193,15 +193,22 @@ device must be tested.
 
 After configuration is healthy:
 
-1. Confirm the customer's supported minimum OS/build is correct.
-2. Confirm compliance notifications and grace period are correct.
-3. Check whether Conditional Access requires a compliant device.
-4. Confirm emergency-access accounts and enrollment are not accidentally blocked.
-5. Open the separate compliance Standard.
-6. Confirm the pilot group is the only assignment.
-7. Select **Run Now**.
-8. Sync the pilot and confirm it becomes compliant in both Intune and Entra.
-9. Observe the full grace period before introducing access enforcement.
+1. For Android and iPhone/iPad, confirm the customer's minimum OS (and Android
+   patch level) variables are correct. Windows and macOS compliance in this
+   repository have no minimum OS check.
+2. Confirm compliance notifications and grace period are correct. CIPP sets
+   these only when it first creates the compliance policy; after that, change
+   them on the live policy in Intune.
+3. For Windows and macOS, tell users a device password of at least 8 characters
+   is required. Windows users may be asked to change their password even if it
+   already meets the rule.
+4. Check whether Conditional Access requires a compliant device.
+5. Confirm emergency-access accounts and enrollment are not accidentally blocked.
+6. Open the separate compliance Standard.
+7. Confirm the pilot group is the only assignment.
+8. Select **Run Now**.
+9. Sync the pilot and confirm it becomes compliant in both Intune and Entra.
+10. Observe the full grace period before introducing access enforcement.
 
 Any compliant-device Conditional Access policy should begin in report-only.
 

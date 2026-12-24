@@ -28,10 +28,10 @@ The import script reuses the CIPP app registration already set up for the CIPP M
 
 | File | Platform | Notes |
 |---|---|---|
-| `01-compliance-windows.json` | Windows 10/11 | Defender + firewall + TPM + BitLocker/Secure Boot attestation |
+| `01-compliance-windows.json` | Windows 10/11 | Defender + firewall + TPM + BitLocker/Secure Boot attestation; device password required (8+ characters, 15-minute lock). No OS version or build floor |
 | `02-compliance-android-fully-managed.json` | Android Enterprise COBO (single-user fully managed) | Hardware-backed device integrity, encryption, Intune app integrity; pending updates do not directly fail compliance |
 | `03-compliance-ios.json` | iOS/iPadOS | Passcode, jailbreak detection |
-| `04-compliance-macos.json` | macOS | FileVault, firewall, SIP, Gatekeeper |
+| `04-compliance-macos.json` | macOS | FileVault, firewall, SIP, Gatekeeper; password required (8+ characters, 15-minute lock). No OS version floor |
 
 ### Windows Settings Catalog — derived from OpenIntuneBaseline
 
@@ -108,7 +108,7 @@ Company Portal and all other iOS apps must come from Apple Business Manager Apps
 - **iOS/iPadOS supervised restrictions** — use ADE and supervision. Test Outlook contact export, managed/unmanaged data flow, USB Files access, AirDrop, screenshots, personal Apple Account and recovery workflows before changing the documented core decisions.
 - **Apple managed updates** — the DDM policy requires iOS/iPadOS 17 or later and enforces the latest device-supported version after seven days. Verify the actual OS version and update reporting on each supported model.
 
-**Wave 3 — compliance after remediation is healthy.** Set supported OS/build and patch floors, verify configuration success, create notification templates, and review Conditional Access. Compliance uses a seven-day migration grace. Shorten it only after the estate is stable.
+**Wave 3 — compliance after remediation is healthy.** Set the Android and iOS OS and patch floor variables (the Windows and macOS compliance files carry no OS floor), verify configuration success, create notification templates, warn users about the Windows and macOS password rules, and review Conditional Access. Compliance uses a seven-day migration grace. Shorten it only after the estate is stable.
 
 **Wave 4 — ASR enforcement.** Run the audit policy for **at least two weeks**, review Defender reports, add exclusions, then switch to `12-win-sc-asr-rules-enforced.json`. **Unassign audit when assigning enforced** because both set the same CSPs.
 
@@ -118,14 +118,15 @@ Company Portal and all other iOS apps must come from Apple Business Manager Apps
 
 These controls need tenant and fleet data before wave 3:
 
-- **Supported OS/build floors** — Windows, iOS and macOS inactive version fields are omitted rather than sent as empty strings. For Android, define `androidminimumosversion` and `androidminimumsecuritypatchlevel` per tenant before deployment. For Windows, prefer `validOperatingSystemBuildRanges`. Do not set a maximum version unless there is a deliberate compatibility hold.
+- **Supported OS/build floors** — Android and iOS/iPadOS compliance take their floor from tenant variables: `androidminimumosversion` and `androidminimumsecuritypatchlevel` for Android, `iosminimumosversion` for iOS/iPadOS. Define them per tenant before deployment. The Windows and macOS compliance files contain **no** OS version or build floor and no variable exists for one, so those two policies do not check the OS version at all. If the customer needs a floor, add it to a client-specific copy of the file (for Windows, prefer `validOperatingSystemBuildRanges`), validate and re-import. Do not set a maximum version unless there is a deliberate compatibility hold.
+- **Windows and macOS password rules** — both compliance policies require a device password, block simple passwords, set a minimum length of 8 and require the password after 15 minutes of inactivity; Windows also requires it to unlock from idle. Tell users before assigning Windows compliance. Microsoft's Windows compliance settings reference says: "Users with passwords that meet the requirement are still prompted to change their passwords." Remove or change the password block in a client-specific copy if the customer does not want it.
 - **Android minimum security patch level** — set `androidminimumsecuritypatchlevel` from the supported device/OEM estate. `requireNoPendingSystemUpdates` is deliberately `false`; treating every pending update as immediate noncompliance is too fragile for a generic baseline.
 - **`deviceThreatProtectionEnabled`** — `false` everywhere. Only enable per platform once a Mobile Threat Defense connector (Defender for Endpoint) is actually wired up. Enabled without a connector, devices report no signal and fail compliance for the wrong reason.
 - **Windows VBS/HVCI/DMA compliance checks** — `memoryIntegrityEnabled`, `virtualizationBasedSecurityEnabled`, `kernelDmaProtectionEnabled` and `firmwareProtectionEnabled` are all `false`. They're hardware-dependent. Turn them on only after `17-win-sc-credential-guard.json` is proven on the actual hardware, or you will fail every older machine in the fleet.
-- **`gracePeriodHours: 168`** on every compliance block action gives a seven-day migration window. Shorten only after configuration health and user communications are proven.
+- **`gracePeriodHours: 168`** on every compliance block action gives a seven-day migration window. Shorten only after configuration health and user communications are proven. CIPP sends the noncompliance actions (`scheduledActionsForRule`) only when it **creates** a compliance policy. When a Standards run updates an existing policy it leaves that property out, so a later change to the grace period or notification template in the template does not reach the live policy. Change the actions on the live policy in Intune and confirm them there.
 - **Android password posture** — a six-digit `numericComplex` PIN is required in both the restrictions and compliance policies. Move to `alphanumeric` only if the customer explicitly accepts the usability and support cost.
 - **Android recovery/data posture** — the kiosk-only network escape hatch is disabled for this single-user fully managed scope. App updates use any network and may consume cellular data; use `wiFiOnly` if cellular cost outweighs delayed app patching.
-- **Android compliance notification template** — create the tenant's message template first and put its GUID in `androidcompliancenotificationtemplateid`. Referencing a GUID that does not exist in that tenant will fail deployment. The other platform policies still ship with block-only actions and can receive tenant-specific notification actions later.
+- **Android compliance notification template** — create the tenant's message template first and put its GUID in `androidcompliancenotificationtemplateid`. Referencing a GUID that does not exist in that tenant will fail deployment. iOS/iPadOS compliance likewise sends a notification at 24 hours from `ioscompliancenotificationtemplateid`. The Windows and macOS policies ship with block-only actions; add a notification to the live policy in Intune, because CIPP does not update the actions of an existing policy.
 - **iOS/iPadOS OS floor and notification** — define `iosminimumosversion` from the supported Apple model inventory and `ioscompliancenotificationtemplateid` from an existing Intune notification template. Never guess a floor before the supported hardware and current OS versions are known.
 
 Still intentionally **out of scope**: Windows Update rings/feature-update policy, Defender for Endpoint onboarding and tamper protection, macOS update/Defender PPPC prerequisites, Apple enrollment restrictions and token creation, Apps and Books acquisition/assignment, Managed Google Play app creation/assignment, tenant-specific kiosk app allowlists, and App Protection/MAM for BYOD. Treat these as tenant bootstrap responsibilities rather than assuming this set is a complete Intune architecture.
