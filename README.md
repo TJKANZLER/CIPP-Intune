@@ -196,6 +196,12 @@ python3 validate.py
 
 ---
 
+## Changes
+
+Dated changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+
+---
+
 ## Sources
 
 - [OpenIntuneBaseline](https://github.com/SkipToTheEndpoint/OpenIntuneBaseline) — source for the Settings Catalog policies
