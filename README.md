@@ -151,7 +151,7 @@ Still intentionally **out of scope**: Windows Update rings/feature-update policy
 |---|---|
 | `validate.py` | Validate Graph properties, compliance actions, current CIPP setting IDs/options, deprecations, overlap and tenant scaffolding. Use `--refresh` before release/import. |
 | `build.py` | Rebuild atomically from the pinned OpenIntuneBaseline revision and reapply local safety overrides. Writes next to itself whatever the current directory is. `--only FILE` rebuilds one file; `--plain` drops endpoint-security template linkage from the template-linked policies (10-15 and 18) and leaves the others unchanged. |
-| `Import-CippIntuneTemplates.ps1` | Bulk-import to CIPP. Dry run by default; duplicate-safe `-Execute`; `-ExistingAction Skip` resumes a partial run; `-Prefix` and `-Only` scope imports. |
+| `Import-CippIntuneTemplates.ps1` | Bulk-import to CIPP. Requires PowerShell 7. Dry run by default; duplicate-safe `-Execute`; `-ExistingAction Skip` resumes a partial run; `-Only` limits the import to named manifest paths; `-Prefix` prefixes the CIPP template name only (Settings Catalog policies keep their own name in Intune, see below). |
 | `manifest.cipp` | Maps each file to its CIPP template type and rollout wave; excluded from CIPP's JSON policy catalog. |
 | `automation/Invoke-AndroidFullyManagedTenant.ps1` | Idempotent plan/apply bootstrap for tenant-specific Android groups, enrollment targeting, compliance floors, FRP, WPA/WPA2 Personal Wi-Fi and Managed Google Play assignments. With `-Apply` it writes the compliance floors, noncompliance actions and FRP account onto the CIPP-deployed policies from its own configuration, which must match the CIPP variables. Requires `FactoryResetRecoveryAccount`. Never stores the PSK. |
 | `automation/android-fully-managed.example.config` | Redacted, JSON-formatted tenant configuration example for the Android bootstrap. The non-`.json` extension prevents CIPP from offering it as an Intune policy. Copy it outside the public repository before customising it. |
@@ -162,9 +162,10 @@ Still intentionally **out of scope**: Windows Update rings/feature-update policy
 For repeat deployments, add the three Android configuration templates to a CIPP
 package and deploy that package from a **CIPP Standards template** with assignment
 verification enabled. Keep Android compliance in a separate package so it can be
-introduced only after configuration is healthy. CIPP's community library refreshes
-same-named templates from GitHub, while the Standards run compares and remediates
-the live tenant policies. See [automation/README.md](automation/README.md) for the
+introduced only after configuration is healthy. A saved template is refreshed from
+GitHub when it is re-imported from Browse Catalog (or by a scheduled Template
+Library sync, if one is set up; see [DEPLOYMENT.md](DEPLOYMENT.md) for how the two
+differ), while the Standards run compares and remediates the live tenant policies. See [automation/README.md](automation/README.md) for the
 exact split between CIPP-owned policy lifecycle and tenant bootstrap automation.
 
 **If an endpoint-security policy is rejected on deploy:** first capture and review the Graph error. As a fallback, rebuild only the failed file without its endpoint-security template linkage, revalidate, and retry only that file:
@@ -186,6 +187,11 @@ python3 validate.py
    ```bash
    pwsh ./Import-CippIntuneTemplates.ps1 -Execute -Prefix 'Contoso - '
    ```
+   `-Prefix` only prefixes the **CIPP template name**. The policy JSON is stored unchanged. What the policy is called in the customer's Intune tenant depends on the template type:
+   - Compliance (`01`-`04`), device restriction (`30`, `31`, `33`) and app configuration (`32`) policies are deployed under the template name, so they carry the prefix.
+   - The 12 Settings Catalog policies (`10`-`18`, `20`, `21`, `34`) are deployed under the `name` inside the JSON. They keep their unprefixed `Baseline - ...` name in Intune whatever the template is called, and a prefixed and an unprefixed template of the same file both resolve to that one live policy.
+
+   To give a Settings Catalog policy a client-specific name in Intune, change `name` in a client-specific copy of the file. `-Prefix` cannot do it.
 4. Assign to the customer's device groups following the wave order above.
 
 ---
@@ -193,7 +199,7 @@ python3 validate.py
 ## Sources
 
 - [OpenIntuneBaseline](https://github.com/SkipToTheEndpoint/OpenIntuneBaseline) — source for the Settings Catalog policies
-- [CyberDrain CIS Templates](https://github.com/CyberDrain/CyberDrain-CIS-Templates) — CIS-aligned CIPP template pack, addable via CIPP → Endpoint Management → Templates → Community Repositories, if you want deeper CIS coverage on top of this baseline
+- [CyberDrain CIS Templates](https://github.com/CyberDrain/CyberDrain-CIS-Templates) — CIS-aligned CIPP template pack, addable via CIPP → Tools → Catalog (Community Repositories), if you want deeper CIS coverage on top of this baseline
 - [CIPP Policy Templates documentation](https://docs.cipp.app/user-documentation/endpoint/mem/list-templates)
 - Microsoft Graph beta schemas: [windows10CompliancePolicy](https://learn.microsoft.com/en-us/graph/api/resources/intune-deviceconfig-windows10compliancepolicy?view=graph-rest-beta) · [androidDeviceOwnerCompliancePolicy](https://learn.microsoft.com/en-us/graph/api/resources/intune-deviceconfig-androiddeviceownercompliancepolicy?view=graph-rest-beta) · [iosCompliancePolicy](https://learn.microsoft.com/en-us/graph/api/resources/intune-deviceconfig-ioscompliancepolicy?view=graph-rest-beta) · [macOSCompliancePolicy](https://learn.microsoft.com/en-us/graph/api/resources/intune-deviceconfig-macoscompliancepolicy?view=graph-rest-beta) · [androidDeviceOwnerGeneralDeviceConfiguration](https://learn.microsoft.com/en-us/graph/api/resources/intune-deviceconfig-androiddeviceownergeneraldeviceconfiguration?view=graph-rest-beta) · [androidManagedStoreAppConfiguration](https://learn.microsoft.com/en-us/graph/api/resources/intune-apps-androidmanagedstoreappconfiguration?view=graph-rest-beta)
 - [Microsoft Edge mobile policy reference](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-mobile-policies)

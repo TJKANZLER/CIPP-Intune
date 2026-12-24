@@ -35,7 +35,7 @@ the step that changes the customer's Intune tenant.
 
 ## Import or update a policy
 
-1. Open **CIPP > Tools > Community Repositories**.
+1. Open **CIPP > Tools > Catalog**. This is the Community Repositories page.
 2. Open the `CIPP-Intune` repository.
 3. Select **Browse Catalog**.
 4. Find the required policy by filename, for example:
@@ -43,8 +43,11 @@ the step that changes the customer's Intune tenant.
 5. Select **Import**.
 6. Confirm it now shows as imported.
 
-That is all the importing required. Do not import it a second time from Template
-Library.
+That is all the importing required. Do not also set up **Template Library** for
+this repository. Template Library is a scheduled sync that imports every policy
+in the repository every 7 days; it is not a second step of this import. Do not
+mix this method with the bulk-import script either: a policy imported both ways
+is saved twice under the same name.
 
 When an existing policy is updated in the repository, repeat these steps once.
 This refreshes CIPP's saved copy. It does not update the live customer policy
@@ -75,6 +78,14 @@ until its Standard is run.
 Do not look for the individual baseline in the **Add Standard** search window.
 The item in that window is called **Intune Template**; the baseline is selected
 inside the card.
+
+The name of the live policy in Intune is not always the name of the saved
+template. For the Settings Catalog policies (files `10` to `21` and `34`) CIPP
+uses the name stored inside the policy file, for example
+`Baseline - Windows - Windows Firewall`, even when the saved template was
+imported with a customer prefix or renamed in CIPP. Compliance, device
+restriction and Edge app configuration policies are created under the saved
+template's name. Look for the right name when you check the result in Intune.
 
 ## Create a compliance Standard
 
@@ -225,8 +236,8 @@ Any compliant-device Conditional Access policy should begin in report-only.
 5. Repeat until the approved estate is covered.
 6. Enable the CIPP schedule only after repeated manual runs are safe.
 
-The schedule lets CIPP detect and remediate later drift. Community Repository
-refresh alone does not update live tenant policies.
+The schedule lets CIPP detect and remediate later drift. Refreshing or
+re-importing from the catalog alone does not update live tenant policies.
 
 ## If something goes wrong
 

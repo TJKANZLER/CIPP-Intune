@@ -42,7 +42,8 @@ error rather than retrying with speculative payload changes.
 
 ## 2. Add or refresh the CIPP community repository
 
-1. Open **CIPP > Tools > Community Repositories**.
+1. Open **CIPP > Tools > Catalog**. This is the Community Repositories page; the
+   menu entry is named Catalog in the CIPP version checked on 2026-12-24.
 2. Add or refresh the approved repository containing this project.
 3. Open the Intune policy catalog and select **Browse Catalog**.
 4. Import only the required files for the platform and wave listed in
@@ -52,10 +53,26 @@ error rather than retrying with speculative payload changes.
    template by its display name, such as
    `Baseline - iOS/iPadOS (Supervised) - Device Restrictions`.
 
-Do not import the same item again from Template Library after importing it from
-Browse Catalog. These are two views of the same saved CIPP template, not two
-required deployment stages. If a template has changed upstream, re-import it
-once from Browse Catalog and confirm there is exactly one saved copy.
+Pick one import path for a CIPP instance and keep to it. The three paths do not
+behave the same way:
+
+- **Browse Catalog** (this procedure) imports the files you select, when you
+  select them. CIPP records the repository and path, so importing the same file
+  again after it has changed updates the saved template in place.
+- **Template Library** is not another view of the catalog. It is a scheduled
+  sync. Set up on this repository it imports every policy file in the selected
+  branch (all 20, not one platform or wave) and repeats every 7 days; CIPP's own
+  warning is "Enabling this feature will overwrite templates with the same
+  name." It leaves templates imported from Browse Catalog alone: CIPP skips them
+  as imported manually. Do not create a Template Library for this repository
+  unless that automatic, all-policies behaviour is intended.
+- The **bulk-import script** below saves templates with no record of the
+  repository. If the same file is later imported from Browse Catalog, CIPP does
+  not recognise the script-created copy and saves a second template with the
+  same name.
+
+If a template has changed upstream, re-import it once by the path used
+originally and confirm there is exactly one saved copy.
 
 The command-line alternative is:
 
@@ -266,8 +283,11 @@ When a community template changes:
 7. verify the live payload and device behavior;
 8. then allow the normal schedule to resume.
 
-Community sync updates CIPP's catalog/saved content. It does not, by itself,
-remediate the tenant. The Standards run owns the live policy lifecycle.
+Refreshing the catalog only shows the new file. A saved template changes when
+it is re-imported from Browse Catalog, or on the next sync if a Template
+Library is set up for this repository (a Template Library does not update
+templates that were imported from Browse Catalog). Neither, by itself,
+remediates the tenant. The Standards run owns the live policy lifecycle.
 
 ## 9. Rollback
 
