@@ -9,6 +9,14 @@
     groups, enrollment-time grouping, compliance floors, FRP recovery, a WPA/WPA2
     Personal Wi-Fi profile, and Managed Google Play app assignments.
 
+    With -Apply it also writes onto the CIPP-deployed policies: it PATCHes the
+    compliance OS and security-patch floors and the restrictions policy's FRP
+    account when they differ from this script's configuration, and rewrites the
+    compliance policy's noncompliance actions. Those values also exist as CIPP
+    tenant variables, so the configuration file and the CIPP variables must hold
+    the same values. FactoryResetRecoveryAccount is required and validated; the
+    script stops before any Graph call if it is missing or blank.
+
     The script is read-only unless -Apply is supplied. It is idempotent: existing
     groups, assignments and profiles are reused, and duplicate display names stop
     the run rather than being guessed at. The Wi-Fi PSK is prompted as a secure
@@ -114,6 +122,20 @@ function Get-EnrollmentTimeTargetState {
     }
 }
 
+function Get-ValidatedFrpAccount {
+    # The account is PATCHed into a restrictions policy that also blocks factory reset, so a
+    # missing, blank, multi-valued or placeholder value must stop the run before any Graph call.
+    param($Value)
+    $account = ([string]$Value).Trim()
+    if ([string]::IsNullOrWhiteSpace($account)) {
+        throw "Configuration is missing 'FactoryResetRecoveryAccount'. Refusing to continue: the script must never write an empty Factory Reset Protection account."
+    }
+    if ($account -notmatch '^[^@\s%]+@[^@\s%]+\.[^@\s%]+$') {
+        throw "Configuration 'FactoryResetRecoveryAccount' must be one account address, for example android-recovery@contoso.com. Refusing to continue."
+    }
+    return $account
+}
+
 function Get-OrCreateSecurityGroup {
     param([Parameter(Mandatory)][string]$DisplayName)
     $escaped = Escape-ODataString $DisplayName
@@ -216,6 +238,7 @@ foreach ($requiredCompliance in @('MinimumAndroidVersion', 'MinimumSecurityPatch
 foreach ($requiredWifi in @('DisplayName', 'Ssid')) {
     if ([string]::IsNullOrWhiteSpace([string]$config.Wifi.$requiredWifi)) { throw "Configuration is missing 'Wifi.$requiredWifi'." }
 }
+$frpAccount = Get-ValidatedFrpAccount $config.FactoryResetRecoveryAccount
 if ($RotateWifiKey -and -not $Apply) { throw '-RotateWifiKey requires -Apply.' }
 
 $context = Get-MgContext
@@ -364,11 +387,12 @@ if ($compliancePolicy) {
 }
 
 if ($restrictionPolicy) {
-    $frp = [string]$config.FactoryResetRecoveryAccount
+    $frp = $frpAccount
     $currentFrp = @($restrictionPolicy.factoryResetDeviceAdministratorEmails)
     if ($currentFrp -contains $frp) {
         Add-Outcome 'Restrictions' 'FRP recovery account' 'Present' $frp
     } elseif ($Apply) {
+        if ([string]::IsNullOrWhiteSpace($frp)) { throw 'Refusing to write an empty Factory Reset Protection account.' }
         Invoke-GraphJson -Method PATCH -Uri "$graphRoot/deviceManagement/deviceConfigurations/$($restrictionPolicy.id)" -Body @{
             '@odata.type' = '#microsoft.graph.androidDeviceOwnerGeneralDeviceConfiguration'
             factoryResetDeviceAdministratorEmails = @($frp)

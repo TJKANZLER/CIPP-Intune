@@ -64,6 +64,35 @@ duplicates and verifies newly created assignments. Managed Google Play apps and 
 default corporate-owned fully managed enrollment profile remain manual
 prerequisites because their approval/token flows require an administrator.
 
+### What `-Apply` writes
+
+Without `-Apply` nothing is written. With it, the script:
+
+- creates any missing Pilot, Drivers and Office security groups;
+- sets the enrollment profile's device name template and makes the pilot group
+  its enrollment-time group;
+- PATCHes `osMinimumVersion` and `minAndroidSecurityPatchLevel` on the
+  CIPP-deployed compliance policy when they differ from `Compliance` in the
+  configuration file;
+- replaces that policy's noncompliance actions when they are not a block at
+  168 hours (plus a notification at 24 hours when
+  `Compliance.NotificationTemplateId` is set);
+- PATCHes `factoryResetDeviceAdministratorEmails` on the CIPP-deployed
+  restrictions policy to the single `FactoryResetRecoveryAccount` when the live
+  list does not already contain it;
+- creates the Wi-Fi profile, rewrites it on `-RotateWifiKey`, and assigns it to
+  the pilot group;
+- adds the configured app assignments to the Drivers and Office groups.
+
+The OS floor, patch floor and FRP account are therefore held in two places: the
+CIPP tenant variables and this configuration file. Keep them identical. If they
+differ, this script and the next remediating CIPP Standards run each overwrite
+the other's value.
+
+`FactoryResetRecoveryAccount` is required. The script stops before contacting
+Graph if it is missing, blank or not a single account address, so it cannot
+write an empty Factory Reset Protection account.
+
 ## Per-tenant manual decisions
 
 - Approve the required applications in Managed Google Play, then sync Intune.
