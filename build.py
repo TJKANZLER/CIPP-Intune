@@ -16,6 +16,8 @@ Run:  python3 build.py            # refresh all Settings Catalog policies
       python3 build.py --plain    # also strip endpoint-security template linkage
                                   # (fallback if a policy is rejected on deploy)
 
+Files are always written next to this script, whatever the current directory is.
+
 Requires network access to raw.githubusercontent.com. The generated .json files are
 committed, so this only needs re-running to pick up upstream OIB changes.
 """
@@ -28,6 +30,9 @@ import sys
 import tempfile
 import urllib.parse
 import urllib.request
+
+# Generated files live beside this script; never write relative to the caller's directory.
+HERE = pathlib.Path(__file__).resolve().parent
 
 # Pin the exact reviewed upstream revision. Updating the baseline is therefore a deliberate
 # change: update this SHA, rebuild, review the diff, then run validate.py --refresh.
@@ -253,7 +258,7 @@ def build(outfile, source_path, display_name, description, plain):
 
 def write_atomic(path, policy):
     """Replace a generated policy only after every upstream policy built successfully."""
-    destination = pathlib.Path(path)
+    destination = HERE / path
     fd, temporary = tempfile.mkstemp(prefix=f".{destination.name}.", dir=destination.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
