@@ -1,6 +1,6 @@
 # Shoothill CIPP Intune Baseline
 
-Intune policy templates for CIPP: 20 policies for Windows, macOS, Android
+Intune policy templates for CIPP: 21 policies for Windows, macOS, Android
 Enterprise (corporate, fully managed) and iOS/iPadOS (corporate, supervised).
 CIPP imports them straight from this repository. Importing only saves the
 templates in CIPP; nothing reaches a tenant until a Standards template that
@@ -10,7 +10,8 @@ uses them is run.
 
 | File | Platform | What it does |
 |---|---|---|
-| `01-compliance-windows.json` | Windows | Checks Windows security and encryption health and a password rule. No minimum version. |
+| `01-compliance-windows.json` | Windows | Checks Windows security and encryption health and a password rule. No minimum version. For PCs where Microsoft Defender is the antivirus. |
+| `05-compliance-windows-other-antivirus.json` | Windows | The same, for PCs where another antivirus is the active product. Use one of the two, never both. |
 | `02-compliance-android-fully-managed.json` | Android | Checks Android PIN, encryption, device integrity and supported versions. |
 | `03-compliance-ios.json` | iOS/iPadOS | Checks iOS passcode, jailbreak state and minimum version. |
 | `04-compliance-macos.json` | macOS | Checks Mac encryption, firewall, SIP, Gatekeeper and a password rule. No minimum version. |
@@ -40,7 +41,7 @@ This is the short version. [DEPLOYMENT.md](DEPLOYMENT.md) has every step.
 
 1. **Get the templates into CIPP.** Open **Tools → Template Library**, choose
    `TJKANZLER/CIPP-Intune` under **Community Repository**, and select
-   **Submit**. CIPP imports all 20 and re-imports them every seven days.
+   **Submit**. CIPP imports all 21 and re-imports them every seven days.
 2. **Set the tenant's variables.** The Android and iOS/iPadOS templates take
    customer values from CIPP custom variables. A variable that is missing is
    sent to Intune as its literal `%name%` text.
@@ -69,7 +70,7 @@ Three rules:
 | `IntuneTemplate/32-android-edge-browser.json` | The twentieth template. It is stored in CIPP's own template format because CIPP would otherwise import an app configuration policy as the wrong type. |
 | `manifest.cipp` | Maps each file to its CIPP template type and rollout wave. Read by `validate.py`. It is not named `.json` so that CIPP does not import it as a policy. |
 | `build.py` | Rebuilds the Windows and macOS Settings Catalog policies from a pinned OpenIntuneBaseline revision and reapplies the local overrides. |
-| `validate.py` | Checks all 20 policies against current Microsoft Graph and CIPP data. |
+| `validate.py` | Checks all 21 policies against current Microsoft Graph and CIPP data. |
 | `automation/` | Optional Android and iOS/iPadOS tenant set-up scripts for the things a CIPP template cannot create, such as enrollment profiles, app assignments and Wi-Fi. They sign in to the tenant through Microsoft Graph and are read-only unless run with `-Apply`. See [automation/README.md](automation/README.md). |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | How to deploy. |
 | [POLICY-GUIDE.md](POLICY-GUIDE.md) | What each policy does, rollout waves, known gaps and design decisions. |

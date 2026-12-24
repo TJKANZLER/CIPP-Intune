@@ -33,7 +33,7 @@ This repository -> Saved Intune template in CIPP -> Standards template -> Live I
    and enter `TJKANZLER/CIPP-Intune`.
 2. **Import the templates.** Open **Tools → Template Library**, choose the
    repository under **Community Repository**, leave the branch as `main`, and
-   select **Submit**. CIPP imports all 20 templates and re-imports them every
+   select **Submit**. CIPP imports all 21 templates and re-imports them every
    seven days.
 3. **Check the result.** The Intune **Policy Templates** page lists 20
    templates named `Baseline - ...`, each with **Is Synced** ticked.
@@ -179,7 +179,7 @@ compliance in its own package.
 |---|---|---|
 | Windows Wave 1 | Defender Antivirus; Firewall; ASR Audit | Turns on core protection and records risky application behaviour without ASR blocking. |
 | Windows Wave 2 | BitLocker; Windows Hello; Security Hardening; Credential Guard; LAPS | Encrypts devices, protects sign-in and credentials, hardens Windows and manages the local admin password. |
-| Windows Compliance | Windows Compliance | Checks whether Defender, firewall, TPM, encryption and boot security are healthy, and requires a device password (minimum 8 characters, 15-minute lock). It does not check the Windows version. |
+| Windows Compliance | Windows Compliance, **or** Windows Compliance (other antivirus) | Checks whether antivirus, firewall, TPM, encryption and boot security are healthy, and requires a device password (minimum 8 characters, 15-minute lock). It does not check the Windows version. Pick the policy that matches the tenant's antivirus (see *Run compliance later*). |
 | Windows ASR Enforcement | ASR Enforced | Blocks or warns on the risky behaviours previously observed by ASR Audit. |
 
 Run ASR Audit for at least two weeks. Remove its assignment before assigning ASR
@@ -276,28 +276,37 @@ enrollment method.
 
 After configuration is healthy:
 
-After configuration is healthy:
-
-1. For Android and iPhone/iPad, confirm the customer's minimum OS (and Android
+1. For Windows, pick the compliance policy that matches the antivirus on the
+   PCs. Use `Baseline - Windows - Compliance` where Microsoft Defender Antivirus
+   is the active product. Use `Baseline - Windows - Compliance (other antivirus)`
+   where another product is, such as a third-party EDR that replaces Defender.
+   Never put both in the Standard. The first policy requires the Defender
+   service, real-time protection and up-to-date Defender security intelligence.
+   Microsoft documents that Defender Antivirus is disabled automatically when a
+   non-Microsoft antivirus is installed on a PC that is not onboarded to
+   Defender for Endpoint, so every such PC would be marked non-compliant. This
+   is from Microsoft's documentation and has not been tested on a device:
+   confirm it on one pilot PC before the pilot group.
+2. For Android and iPhone/iPad, confirm the customer's minimum OS (and Android
    patch level) variables are correct. Windows and macOS compliance in this
    repository have no minimum OS check.
-2. Confirm compliance notifications and grace period are correct. CIPP sets
+3. Confirm compliance notifications and grace period are correct. CIPP sets
    these only when it first creates the compliance policy; after that, change
    them on the live policy in Intune.
-3. For Windows and macOS, tell users a device password of at least 8 characters
+4. For Windows and macOS, tell users a device password of at least 8 characters
    is required. Windows users may be asked to change their password even if it
    already meets the rule.
-4. Check whether Conditional Access requires a compliant device.
-5. Confirm emergency-access accounts and enrollment are not accidentally blocked.
-6. Open the separate compliance Standard.
-7. Confirm the pilot group is the only assignment.
-8. Select **Run Template Now**.
-9. Sync the pilot and confirm it becomes compliant in both Intune and Entra.
-10. Observe the full grace period before introducing access enforcement.
+5. Check whether Conditional Access requires a compliant device.
+6. Confirm emergency-access accounts and enrollment are not accidentally blocked.
+7. Open the separate compliance Standard.
+8. Confirm the pilot group is the only assignment.
+9. Select **Run Template Now**.
+10. Sync the pilot and confirm it becomes compliant in both Intune and Entra.
+11. Observe the full grace period before introducing access enforcement.
 
 Any compliant-device Conditional Access policy should begin in report-only.
 
-The Android bootstrap in `automation/` is the exception to item 2 above: with
+The Android bootstrap in `automation/` is the exception to item 3 above: with
 `-Apply` it rewrites the Android compliance actions itself.
 
 ## 7. Expand to production

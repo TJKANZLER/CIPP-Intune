@@ -15,7 +15,6 @@
 [CmdletBinding(PositionalBinding = $false)]
 param(
     [Parameter(Mandatory)][string]$ConfigPath,
-    [string]$CippConfigPath = (Join-Path ($env:XDG_DATA_HOME ? $env:XDG_DATA_HOME : (Join-Path $HOME '.local/share')) 'cipp-mcp/config.json'),
     [string]$TemplateRoot = (Split-Path -Parent $PSScriptRoot),
     [ValidateSet('Process','CurrentUser')][string]$GraphContextScope = 'Process'
 )
@@ -139,38 +138,6 @@ function Test-ExactPilotAssignment {
     Add-Result $Area $Check $(if($ShouldAssign){'Exactly one direct pilot-group assignment and no extras'}else{'No assignments in this wave'}) "total=$($Assignments.Count); directPilot=$($direct.Count); targetTypes=[$types]" $(if($ok){'PASS'}else{'FAIL'})
 }
 
-function Get-PlainTextSecret {
-    param([string]$EncryptedSecret, [string]$ConfigDirectory)
-    $key = [Convert]::FromBase64String((Get-Content -Raw -LiteralPath (Join-Path $ConfigDirectory 'key.bin')))
-    $parts = $EncryptedSecret -split ':', 2
-    if ($parts.Count -ne 2) { throw 'Malformed encrypted CIPP secret.' }
-    $aes = [Security.Cryptography.Aes]::Create()
-    try {
-        $aes.Key=$key; $aes.IV=[Convert]::FromBase64String($parts[0])
-        $bytes=[Convert]::FromBase64String($parts[1]); $decryptor=$aes.CreateDecryptor()
-        return [Text.Encoding]::UTF8.GetString($decryptor.TransformFinalBlock($bytes,0,$bytes.Length))
-    } finally { $aes.Dispose() }
-}
-function Get-CippTemplates {
-    if (-not (Test-Path -LiteralPath $CippConfigPath -PathType Leaf)) { return $null }
-    $settings = Get-Content -Raw -LiteralPath $CippConfigPath | ConvertFrom-Json
-    $secret = Get-PlainTextSecret $settings.EncryptedClientSecret (Split-Path -Parent $CippConfigPath)
-    try {
-        $token = Invoke-RestMethod -Method Post -ContentType 'application/x-www-form-urlencoded' -Uri "https://login.microsoftonline.com/$($settings.TenantId)/oauth2/v2.0/token" -Body @{
-            client_id=[string]$settings.ClientId; client_secret=$secret
-            scope=if ($settings.Scope) { [string]$settings.Scope } else { "api://$($settings.ClientId)/.default" }
-            grant_type='client_credentials'
-        }
-    } finally { $secret=$null }
-    $apiBase = ([string]$settings.CippMcpUrl) -replace '(?i)/api/ExecMcp/?$',''
-    $response = Invoke-RestMethod -Method Get -Uri "$apiBase/api/ListIntuneTemplates?View=true" -Headers @{Authorization="Bearer $($token.access_token)";Accept='application/json'}
-    $responseItems = @($response)
-    if ($responseItems.Count -eq 1 -and $responseItems[0].PSObject.Properties['Results']) {
-        return @($responseItems[0].Results)
-    }
-    return $responseItems
-}
-
 if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { throw "Configuration not found: $ConfigPath" }
 $config = Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Json
 $wave = if ($config.RolloutWave) { [string]$config.RolloutWave } else { 'Prerequisites' }
@@ -275,27 +242,7 @@ foreach($pair in @(@('Pilot',$config.PilotGroupName),@('Drivers',$config.Drivers
 }
 $pilot=$groups.Pilot
 
-# CIPP saved templates and live policy definitions
-try {
-    $templates=Get-CippTemplates
-    if($null -eq $templates){throw 'CIPP configuration unavailable'}
-    foreach($definition in @(
-        @{Name=$config.Policies.Restrictions;Expected=$expectedTemplates.Restrictions},
-        @{Name=$config.Policies.Updates;Expected=$expectedTemplates.Updates},
-        @{Name=$config.Policies.Compliance;Expected=$expectedTemplates.Compliance}
-    )){
-        $name=$definition.Name;$expected=$definition.Expected
-        $matches=@($templates|Where-Object {($_.displayName ?? $_.Displayname ?? $_.name)-eq $name})
-        Add-Result 'CIPP templates' $name 'Exactly one saved template; no unintended duplicate' "$($matches.Count) match(es); source $($matches.source -join ','); usage $($matches.usage.Count)" $(if($matches.Count -eq 1){'PASS'}else{'FAIL'})
-        if($matches.Count -eq 1){
-            $saved = $matches[0]
-            $rawJson = if ($saved.RAWJson) { $saved.RAWJson } elseif ($saved.JSON.RAWJson) { $saved.JSON.RAWJson } else { $null }
-            $savedPayload = if ($rawJson -is [string]) { $rawJson | ConvertFrom-Json } elseif ($rawJson) { $rawJson } else { $saved }
-            Test-ExpectedProperties 'CIPP templates' "$name saved payload" $expected $savedPayload @('displayName','name','description')
-        }
-    }
-} catch { Add-Result 'CIPP templates' 'Saved-template audit' 'Readable' $_.Exception.Message 'WARN' }
-
+# Live policy definitions
 $deviceConfigs=@(Get-GraphCollection "$graphRoot/deviceManagement/deviceConfigurations")
 $catalogPolicies=@(Get-GraphCollection "$graphRoot/deviceManagement/configurationPolicies")
 $compliancePolicies=@(Get-GraphCollection "$graphRoot/deviceManagement/deviceCompliancePolicies")

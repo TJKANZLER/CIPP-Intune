@@ -1,0 +1,49 @@
+{
+  "@odata.type": "#microsoft.graph.windows10CompliancePolicy",
+  "displayName": "Baseline - Windows - Compliance (other antivirus)",
+  "description": "Security baseline compliance policy for Windows 10/11 where a non-Microsoft antivirus is the active product. The same as Baseline - Windows - Compliance without the three Microsoft Defender checks, which fail when Defender Antivirus is disabled or passive. Antivirus and antispyware are still required through Windows Security Center. Assign this or Baseline - Windows - Compliance to a device, never both.",
+  "roleScopeTagIds": ["0"],
+
+  "passwordRequired": true,
+  "passwordBlockSimple": true,
+  "passwordRequiredToUnlockFromIdle": true,
+  "passwordMinimumLength": 8,
+  "passwordMinutesOfInactivityBeforeLock": 15,
+  "passwordRequiredType": "deviceDefault",
+
+  "storageRequireEncryption": true,
+  "bitLockerEnabled": true,
+  "secureBootEnabled": true,
+  "codeIntegrityEnabled": true,
+  "earlyLaunchAntiMalwareDriverEnabled": true,
+  "tpmRequired": true,
+
+  "activeFirewallRequired": true,
+  "defenderEnabled": false,
+  "rtpEnabled": false,
+  "signatureOutOfDate": false,
+  "antivirusRequired": true,
+  "antiSpywareRequired": true,
+
+  "memoryIntegrityEnabled": false,
+  "virtualizationBasedSecurityEnabled": false,
+  "kernelDmaProtectionEnabled": false,
+  "firmwareProtectionEnabled": false,
+
+  "deviceThreatProtectionEnabled": false,
+  "deviceThreatProtectionRequiredSecurityLevel": "unavailable",
+
+  "scheduledActionsForRule": [
+    {
+      "ruleName": "PasswordRequired",
+      "scheduledActionConfigurations": [
+        {
+          "actionType": "block",
+          "gracePeriodHours": 168,
+          "notificationTemplateId": "",
+          "notificationMessageCCList": []
+        }
+      ]
+    }
+  ]
+}

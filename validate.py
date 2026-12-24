@@ -22,6 +22,7 @@ Checks performed:
  10. separate hand-authored policies for the same Graph resource do not configure the same setting
  11. the embedded Microsoft Edge managed-app payload has the expected package, keys and value types
  12. the supervised iOS restrictions and declarative update policy preserve their safety-critical posture
+ 13. the two Windows compliance policies differ only in the three Microsoft Defender checks
  13. the macOS FileVault policy keeps Defer enabled alongside enablement in Setup Assistant
 
 Run:  python3 validate.py
@@ -58,6 +59,7 @@ CIPP_CATALOG_URL = (
 # Hand-authored file -> the Graph resource it must conform to.
 HAND_AUTHORED = {
     "01-compliance-windows.json": "intune-deviceconfig-windows10compliancepolicy",
+    "05-compliance-windows-other-antivirus.json": "intune-deviceconfig-windows10compliancepolicy",
     "02-compliance-android-fully-managed.json": "intune-deviceconfig-androiddeviceownercompliancepolicy",
     "03-compliance-ios.json": "intune-deviceconfig-ioscompliancepolicy",
     "04-compliance-macos.json": "intune-deviceconfig-macoscompliancepolicy",
@@ -413,6 +415,46 @@ def unwrap_cipp_native_template(filename, stored):
     return policy, problems
 
 
+# The Windows compliance policy and its alternative for devices whose active antivirus is
+# not Microsoft Defender. A device gets one or the other.
+WINDOWS_COMPLIANCE_PAIR = ("01-compliance-windows.json", "05-compliance-windows-other-antivirus.json")
+DEFENDER_ONLY_CHECKS = ("defenderEnabled", "rtpEnabled", "signatureOutOfDate")
+
+
+def check_windows_compliance_pair():
+    """05 must be 01 without the three Microsoft Defender checks, and nothing else."""
+    base_name, variant_name = WINDOWS_COMPLIANCE_PAIR
+    try:
+        base = json.loads((HERE / base_name).read_text(encoding="utf-8"))
+        variant = json.loads((HERE / variant_name).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [f"Windows compliance pair: cannot read - {exc}"]
+    problems = []
+    for key in DEFENDER_ONLY_CHECKS:
+        if base.get(key) is not True:
+            problems.append(f"{base_name}: {key} must be true")
+        if variant.get(key) is not False:
+            problems.append(f"{variant_name}: {key} must be false")
+    for key in ("antivirusRequired", "antiSpywareRequired"):
+        if variant.get(key) is not True:
+            problems.append(f"{variant_name}: {key} must be true")
+    ignored = set(DEFENDER_ONLY_CHECKS) | {"displayName", "description"}
+    differing = sorted(
+        key for key in set(base) | set(variant)
+        if key not in ignored and base.get(key) != variant.get(key)
+    )
+    if differing:
+        problems.append(
+            f"{variant_name}: differs from {base_name} in {differing}; "
+            "only the Microsoft Defender checks may differ"
+        )
+    if base.get("displayName") == variant.get("displayName"):
+        problems.append("Windows compliance pair: the two policies need different display names")
+    if not problems:
+        print(f"  ok  Windows compliance pair  (05 is 01 without {', '.join(DEFENDER_ONLY_CHECKS)})")
+    return problems
+
+
 def check_hand_authored(refresh=False, max_age_hours=24):
     problems = []
     property_owners = {}
@@ -450,6 +492,9 @@ def check_hand_authored(refresh=False, max_age_hours=24):
             property_owners.setdefault((resource, prop), set()).add(filename)
 
     for (resource, prop), files in sorted(property_owners.items()):
+        # 01 and 05 are alternatives for the same device, never assigned together.
+        if files == set(WINDOWS_COMPLIANCE_PAIR):
+            continue
         if len(files) > 1:
             problems.append(
                 f"unexpected cross-policy property overlap for {resource}.{prop}: "
@@ -687,6 +732,7 @@ def main():
 
     print("\nBundle integrity:")
     problems += check_manifest_and_tokens()
+    problems += check_windows_compliance_pair()
 
     if problems:
         print(f"\n{len(problems)} problem(s):", file=sys.stderr)

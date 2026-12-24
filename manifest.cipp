@@ -20,6 +20,13 @@
       "prerequisite": "Deploy Windows configuration waves 1 and 2 first, verify BitLocker escrow and device health, create user notifications, warn users about the device password rule, and review any Conditional Access policy that requires compliant devices."
     },
     {
+      "file": "05-compliance-windows-other-antivirus.json",
+      "templateType": "deviceCompliancePolicies",
+      "platform": "Windows",
+      "assignOrder": 3,
+      "prerequisite": "Use instead of 01-compliance-windows.json, never with it, where a non-Microsoft antivirus is the active product. Same prerequisites as 01. Also confirm on a pilot PC that Windows Security shows the antivirus as on and up to date."
+    },
+    {
       "file": "02-compliance-android-fully-managed.json",
       "templateType": "deviceCompliancePolicies",
       "platform": "Android Enterprise (COBO - single-user fully managed)",

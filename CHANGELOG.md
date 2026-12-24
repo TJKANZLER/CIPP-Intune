@@ -1,5 +1,23 @@
 # Changes
 
+## 2026-12-24 — robustness fixes
+
+- Added `05-compliance-windows-other-antivirus.json` (21 policies now). It is
+  the Windows compliance policy without the three Microsoft Defender checks,
+  for PCs where a non-Microsoft antivirus is the active product. Microsoft
+  documents that Defender Antivirus is disabled automatically on such a PC
+  unless it is onboarded to Defender for Endpoint, so the original policy would
+  mark it non-compliant. Antivirus and antispyware are still required through
+  Windows Security Center. A device gets `01` or `05`, never both. Based on
+  Microsoft's documentation; not yet tested on a device.
+- `validate.py` now fails if the two Windows compliance policies differ in
+  anything other than those three checks.
+- `automation/Test-IosCorporateTenant.ps1` no longer signs in to CIPP. It read
+  a locally stored CIPP API secret by default to compare saved templates. The
+  audit now uses Microsoft Graph only; check saved templates on CIPP's
+  **Policy Templates** page.
+- `DEPLOYMENT.md`: removed a repeated line in the compliance step.
+
 ## 2026-12-24 — tidy-up
 
 - One deployment guide. `DEPLOYMENT.md` now holds the step-by-step procedure in
