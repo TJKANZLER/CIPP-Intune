@@ -65,8 +65,13 @@ function Add-Outcome {
 }
 
 function Get-OneByDisplayName {
-    param([object[]]$Items, [string]$DisplayName, [string]$Kind)
-    $matches = @($Items | Where-Object { ($_.displayName ?? $_.name) -eq $DisplayName })
+    # -NameProperty names the one property that holds the object's name when it is neither
+    # displayName nor name. depOnboardingSetting (the ADE token) exposes only tokenName.
+    param([object[]]$Items, [string]$DisplayName, [string]$Kind, [string]$NameProperty)
+    $matches = @($Items | Where-Object {
+        $candidate = if ($NameProperty) { $_.$NameProperty } else { $_.displayName ?? $_.name }
+        $candidate -eq $DisplayName
+    })
     if ($matches.Count -gt 1) { throw "$Kind '$DisplayName' has $($matches.Count) matches. Resolve duplicates before rerunning." }
     return $matches | Select-Object -First 1
 }
@@ -255,7 +260,7 @@ if (-not $apns -or -not $apns.expirationDateTime) {
 }
 
 $depTokens = @(Get-GraphCollection "$graphRoot/deviceManagement/depOnboardingSettings")
-$dep = Get-OneByDisplayName $depTokens $config.AdeTokenName 'ADE token'
+$dep = Get-OneByDisplayName $depTokens $config.AdeTokenName 'ADE token' -NameProperty tokenName
 if (-not $dep) {
     Add-Outcome 'Apple prerequisites' $config.AdeTokenName 'Missing' 'Upload the ABM MDM server token in Intune'
     $hardBlockers.Add('Apple Business Manager ADE token')

@@ -41,8 +41,13 @@ function Get-GraphCollection {
     return @($items)
 }
 function Get-OneByName {
-    param([object[]]$Items, [string]$Name, [string]$Kind)
-    $matches = @($Items | Where-Object { $candidate = if ($_.displayName) { $_.displayName } else { $_.name }; $candidate -eq $Name })
+    # -NameProperty names the one property that holds the object's name when it is neither
+    # displayName nor name. depOnboardingSetting (the ADE token) exposes only tokenName.
+    param([object[]]$Items, [string]$Name, [string]$Kind, [string]$NameProperty)
+    $matches = @($Items | Where-Object {
+        $candidate = if ($NameProperty) { $_.$NameProperty } elseif ($_.displayName) { $_.displayName } else { $_.name }
+        $candidate -eq $Name
+    })
     if ($matches.Count -gt 1) { throw "$Kind '$Name' has $($matches.Count) matches." }
     return $matches | Select-Object -First 1
 }
@@ -205,7 +210,7 @@ try {
 } catch { Add-Result 'Apple prerequisites' 'APNs certificate' 'Present and unexpired' 'Missing or Graph returned no certificate object' 'FAIL' }
 
 $depTokens = @(Get-GraphCollection "$graphRoot/deviceManagement/depOnboardingSettings")
-$dep = Get-OneByName $depTokens $config.AdeTokenName 'ADE token'
+$dep = Get-OneByName $depTokens $config.AdeTokenName 'ADE token' -NameProperty tokenName
 if (-not $dep) { Add-Result 'Apple prerequisites' 'ADE token' $config.AdeTokenName 'Missing' 'FAIL' }
 else {
     $ok=[datetime]$dep.tokenExpirationDateTime -gt (Get-Date).ToUniversalTime() -and $dep.lastSuccessfulSyncDateTime -and [datetime]$dep.lastSuccessfulSyncDateTime -ge $syncCutoff -and [int]$dep.lastSyncErrorCode -eq 0
