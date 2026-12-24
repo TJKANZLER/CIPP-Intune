@@ -145,7 +145,30 @@ device and remains in the configuration wave.
 
 # Deliberate Wi-Fi key rotation
 ./automation/Invoke-IosCorporateTenant.ps1 -ConfigPath /path/to/tenant.json -Apply -RotateWifiKey
+
+# Every run after the compliance policy has been assigned to the pilot group
+./automation/Invoke-IosCorporateTenant.ps1 -ConfigPath /path/to/tenant.json -ComplianceWave
 ```
+
+`-ComplianceWave` tells the bootstrap which assignment state to expect. It is a
+command-line switch; the bootstrap does not read `RolloutWave` from the tenant
+JSON (only the audit does).
+
+- Without `-ComplianceWave`, the compliance policy must have no assignments. Once
+  the compliance Standard has assigned it, a run without the switch reports
+  `CIPP assignment mismatch: Compliance` and `-Apply` refuses to continue.
+- With `-ComplianceWave`, the compliance policy must exist and have exactly one
+  direct pilot-group assignment. The wallpaper profile and the Wi-Fi pilot
+  assignment steps are skipped; Wi-Fi creation or key rotation and app
+  assignments still run.
+
+In both modes the restrictions and managed-update policies must each have
+exactly one assignment, the pilot group. After either policy is assigned to a
+further group the bootstrap reports a mismatch and `-Apply` refuses, including
+`-Apply -RotateWifiKey`. This is a known limitation.
+
+When `-Apply` stops on a policy prerequisite, any missing security groups have
+already been created in that run; the error message names them.
 
 The script creates only missing static groups, a correctly typed iOS Basic WPA2
 Personal Wi-Fi profile and reviewed app assignments. Required apps default to

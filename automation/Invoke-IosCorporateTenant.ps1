@@ -15,6 +15,23 @@
     certificate material and enrollment payloads are never read or printed. The
     Wi-Fi PSK is requested as a SecureString only when creating or deliberately
     rotating the profile.
+
+.PARAMETER ConfigPath
+    Path to the private tenant configuration (see ios-corporate.example.config).
+
+.PARAMETER Apply
+    Make changes. Without it the script only reports a plan.
+
+.PARAMETER RotateWifiKey
+    Prompt for a new Wi-Fi pre-shared key and write it to the existing profile.
+    Requires -Apply.
+
+.PARAMETER ComplianceWave
+    Use once the CIPP compliance Standard has assigned the compliance policy to
+    the pilot group. Without it the compliance policy is expected to have no
+    assignments. With it the policy must exist with exactly one direct
+    pilot-group assignment, and the wallpaper profile and the Wi-Fi pilot
+    assignment steps are skipped.
 #>
 [CmdletBinding(PositionalBinding = $false)]
 param(
@@ -354,7 +371,10 @@ foreach ($check in @(
 }
 
 if ($Apply -and $hardBlockers.Count) {
-    throw "No changes made. Resolve policy prerequisite(s): $($hardBlockers -join '; ')."
+    # Missing groups are created above because the assignment checks need their IDs, so say so.
+    $createdGroups = @($outcomes | Where-Object { $_.Area -eq 'Groups' -and $_.State -eq 'Created' } | ForEach-Object { $_.Item })
+    $changeSummary = if ($createdGroups.Count) { "Created security group(s): $($createdGroups -join ', '). No other changes made." } else { 'No changes made.' }
+    throw "$changeSummary Resolve policy prerequisite(s): $($hardBlockers -join '; ')."
 }
 
 if ($wallpaperEnabled -and -not $ComplianceWave) {
