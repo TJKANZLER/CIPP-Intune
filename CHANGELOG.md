@@ -1,5 +1,19 @@
 # Changes
 
+## 2026-12-24 — tidy-up
+
+- One deployment guide. `DEPLOYMENT.md` now holds the step-by-step procedure in
+  CIPP 11.6 wording, and `CIPP-QUICK-GUIDE.md` is merged into it and removed.
+- The guide now imports through **Tools → Template Library**, which is how the
+  templates are kept in step with this repository.
+- `README.md` is a short overview. Its rollout waves, known gaps, bundle notes
+  and design decisions moved to `POLICY-GUIDE.md`.
+- Removed `Import-CippIntuneTemplates.ps1`. CIPP imports the repository
+  itself, and a template imported by the script was saved with no link to the
+  repository, so a later CIPP import created a duplicate.
+- `manifest.cipp`: the Windows and macOS compliance prerequisites no longer
+  ask for an OS version floor those two policies do not have.
+
 ## 2026-12-24 — review fixes
 
 Fixes from a review of the templates, scripts and documents. Nothing here was

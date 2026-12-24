@@ -17,7 +17,7 @@
       "templateType": "deviceCompliancePolicies",
       "platform": "Windows",
       "assignOrder": 3,
-      "prerequisite": "Deploy Windows configuration waves 1 and 2 first, verify BitLocker escrow and device health, set supported OS build ranges, create user notifications, and review any Conditional Access policy that requires compliant devices."
+      "prerequisite": "Deploy Windows configuration waves 1 and 2 first, verify BitLocker escrow and device health, create user notifications, warn users about the device password rule, and review any Conditional Access policy that requires compliant devices."
     },
     {
       "file": "02-compliance-android-fully-managed.json",
@@ -38,7 +38,7 @@
       "templateType": "deviceCompliancePolicies",
       "platform": "macOS",
       "assignOrder": 3,
-      "prerequisite": "Deploy and verify FileVault, firewall and Gatekeeper first; set a supported macOS minimum version; then review Conditional Access before assigning compliance."
+      "prerequisite": "Deploy and verify FileVault, firewall and Gatekeeper first; warn users about the device password rule; then review Conditional Access before assigning compliance."
     },
     {
       "file": "10-win-sc-defender-antivirus.json",
