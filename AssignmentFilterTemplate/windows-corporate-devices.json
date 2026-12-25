@@ -1,0 +1,13 @@
+{
+  "PartitionKey": "AssignmentFilterTemplate",
+  "RowKey": "918e7088-470f-5760-97cd-9813466f9d8f",
+  "GUID": "918e7088-470f-5760-97cd-9813466f9d8f",
+  "JSON": {
+    "displayName": "Baseline - Windows - Corporate devices",
+    "description": "Matches Windows devices whose ownership in Intune is Corporate. Use it in include mode on the Windows policies in the baseline so they skip a personal PC.",
+    "platform": "windows10AndLater",
+    "rule": "(device.deviceOwnership -eq \"Corporate\")",
+    "assignmentFilterManagementType": "devices",
+    "GUID": "918e7088-470f-5760-97cd-9813466f9d8f"
+  }
+}

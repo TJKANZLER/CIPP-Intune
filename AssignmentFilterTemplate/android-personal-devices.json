@@ -1,0 +1,13 @@
+{
+  "PartitionKey": "AssignmentFilterTemplate",
+  "RowKey": "6dcb7f97-b3b6-5d68-b19b-28648946b288",
+  "GUID": "6dcb7f97-b3b6-5d68-b19b-28648946b288",
+  "JSON": {
+    "displayName": "Baseline - Android Enterprise - Personal devices",
+    "description": "Matches Android Enterprise devices whose ownership in Intune is Personal. That is a personally owned device with a work profile. For a policy meant only for devices staff own. No policy in the baseline uses it.",
+    "platform": "androidForWork",
+    "rule": "(device.deviceOwnership -eq \"Personal\")",
+    "assignmentFilterManagementType": "devices",
+    "GUID": "6dcb7f97-b3b6-5d68-b19b-28648946b288"
+  }
+}

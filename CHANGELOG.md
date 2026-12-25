@@ -1,5 +1,25 @@
 # Changes
 
+## 2026-12-25 — assignment filters and a Windows enrolment restriction
+
+- Added eight assignment filter templates in `AssignmentFilterTemplate/`:
+  `Baseline - <platform> - Corporate devices` and `Baseline - <platform> -
+  Personal devices` for Windows, iOS/iPadOS, Android Enterprise and macOS.
+  Each is a single rule on the device's ownership in Intune. A device policy
+  assigned with the corporate filter skips personal devices.
+- Added `EnrollmentRestrictionTemplate/windows-block-personal-enrolment.json`,
+  a Windows device platform restriction with personally owned devices blocked.
+  It reaches a tenant assigned to nobody, and CIPP leaves its assignment alone
+  afterwards, so it does nothing until someone assigns it in Intune.
+- `DEPLOYMENT.md` has how to add and use both, the ownership check to make
+  before relying on a corporate filter, and the warning that the restriction
+  also refuses a PC joined to Entra ID without Autopilot.
+- `validate.py` pins every value of the nine files and fails on any JSON file
+  it does not know, because CIPP imports every JSON file in the repository.
+- All nine are stored in CIPP's own template format with fixed IDs. Checked by
+  running CIPP 11.6.1's own Baselines code on them offline. Not yet deployed to
+  a tenant.
+
 ## 2026-12-25 — app protection for phones and tablets
 
 - Added `IntuneTemplate/40-ios-app-protection.json` and

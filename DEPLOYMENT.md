@@ -265,6 +265,131 @@ turns on, the disk encrypts and the recovery key is visible in Intune. The
 policy enables FileVault in Setup Assistant with Microsoft's required **Defer**
 setting; that combination has not yet been deployed from this repository.
 
+#### Assignment filters
+
+| Filter | Platform | Matches |
+|---|---|---|
+| `Baseline - Windows - Corporate devices` | Windows | Ownership is Corporate |
+| `Baseline - Windows - Personal devices` | Windows | Ownership is Personal |
+| `Baseline - iOS/iPadOS - Corporate devices` | iOS/iPadOS | Ownership is Corporate |
+| `Baseline - iOS/iPadOS - Personal devices` | iOS/iPadOS | Ownership is Personal |
+| `Baseline - Android Enterprise - Corporate devices` | Android Enterprise | Ownership is Corporate: fully managed, dedicated and corporate-owned work profile |
+| `Baseline - Android Enterprise - Personal devices` | Android Enterprise | Ownership is Personal: a personally owned device with a work profile |
+| `Baseline - macOS - Corporate devices` | macOS | Ownership is Corporate |
+| `Baseline - macOS - Personal devices` | macOS | Ownership is Personal |
+
+A filter narrows a policy's assignment by a property of the device. These go by
+who owns it, as Intune records it. Every device policy in this baseline is
+meant for company devices, so the corporate filters are the ones it uses: with
+`Baseline - Windows - Corporate devices` in include mode, the Windows policies
+skip a personal PC that someone has enrolled. The personal filters are there
+for a policy meant only for devices staff own. No policy in the baseline uses
+them.
+
+A filter matters once a policy is assigned to users or to all devices. A pilot
+group that holds only the pilot devices does not need one.
+
+To add filters to a tenant:
+
+1. Make a baseline of their own, for example `Customer - Filters`.
+2. Add **Assignment Filter Template** once for each filter and choose it under
+   **Select Assignment Filter Template**. Add only the platforms the tenant
+   uses.
+3. Turn on **Automatically fix this when the setting drifts** for each. With it
+   off, CIPP only reports the filter as missing.
+4. Run the baseline, then check the filters are listed in Intune under
+   **Tenant administration → Assignment filters**.
+
+To use a filter on a policy, open the policy's **Intune Template** item in its
+baseline. Enter the filter's full name under **Assignment filter name
+(optional, wildcards allowed)** and leave **Assignment filter mode** on
+**Include - assign to devices matching the filter**. Enter the name in full,
+with no wildcard.
+
+- **Add the filter to the tenant first.** If a policy names a filter the tenant
+  does not have, CIPP reports an error and leaves the policy unassigned. It
+  does not fall back to assigning without the filter.
+- **Check ownership before relying on a corporate filter.** Look at the
+  **Ownership** column in Intune's device list. Intune records an iPhone, iPad
+  or Mac as Personal unless it was enrolled through Automated Device
+  Enrollment or its serial number was registered as a corporate identifier. A
+  company Mac enrolled through Company Portal therefore shows as Personal, and
+  a corporate filter would leave it without the baseline. Correct the
+  ownership in Intune first. A device whose ownership is unknown matches
+  neither filter.
+- **Not on app protection.** The two app protection policies are assigned to
+  users and do not take a device filter.
+- **Change a filter here, not in Intune.** CIPP puts a filter's rule, platform
+  and description back to the template's on the next run. With **Verify policy
+  assignments** on, it also checks that the policy still carries the filter.
+
+#### Block personal Windows enrolment
+
+`Baseline - Windows - Block personal enrolment` is an Intune device platform
+restriction for Windows with personally owned devices blocked. It stops staff
+enrolling their own PCs, usually by accident when Windows offers to let the
+organisation manage the device.
+
+With it assigned to a user, Intune accepts a Windows enrolment from that user
+only when:
+
+- the PC is registered with Windows Autopilot;
+- it enrols through Group Policy or Configuration Manager co-management;
+- it enrols from a bulk provisioning package; or
+- the user is a device enrolment manager.
+
+Everything else is refused. That includes the routes a personal PC takes
+(adding a work account in Windows Settings, MDM-only enrolment, Company Portal,
+and "Allow my organization to manage my device" in a Microsoft 365 app), and it
+also includes this:
+
+> **A PC joined to Entra ID by signing in during Windows setup, or from Windows
+> Settings, is refused unless it is registered with Autopilot.** If that is how
+> the customer sets up new PCs, assigning this restriction stops every new PC
+> enrolling. Register their PCs with Autopilot first, or do not use it.
+
+The template reaches the tenant **assigned to nobody**, and a restriction
+assigned to nobody does nothing. CIPP then leaves the assignment alone, so the
+groups are chosen in Intune and stay as chosen.
+
+1. Find out how the customer's PCs are enrolled today, and how the next new PC
+   will be. Do not go on until the warning above is settled.
+2. Add **Enrollment Restriction Template** to a baseline and choose the
+   restriction under **Select Enrollment Restriction Template**. The filters
+   baseline will do. Turn on **Automatically fix this when the setting drifts**
+   and run it.
+3. In Intune, open **Devices → Enrollment → Device platform restriction →
+   Windows restrictions**. The restriction is listed, with personally owned
+   devices blocked and no assignment.
+4. Assign it to a pilot group of users there. From a pilot account, enrol a PC
+   the approved way: it must still work. Then try to add a work account with
+   device management on a PC that is not the company's: Intune must refuse it.
+5. When the customer agrees, assign it to all users.
+
+- It is checked when a device enrols. Devices already enrolled are not
+  affected.
+- It applies to enrolments a user starts. Autopilot self-deploying and
+  pre-provisioned enrolment, bulk enrolment and co-managed devices follow the
+  tenant's default restriction instead.
+- Intune applies the tenant's default restriction until a higher-priority one
+  is assigned. If the tenant already has other Windows restrictions, check in
+  Intune which one the pilot users will get. CIPP does not set or change the
+  order.
+- CIPP reports the control as compliant once the restriction exists with these
+  settings. It does not report who the restriction is assigned to.
+- To stop it, remove the assignment in Intune. To remove it, take the control
+  out of the baseline first, or CIPP creates it again, unassigned.
+- Microsoft describes enrolment restrictions as a barrier against mistakes, not
+  a security feature. Conditional Access is what keeps an unmanaged device out.
+
+`DefaultPlatformRestrictions` in the Enhanced tier of `TJKANZLER/CIPPStandards`
+sets the tenant's default restriction for every platform at once and cannot be
+tried on a group first. This template is the route for Windows that can. The
+two do not conflict.
+
+Neither the filters nor the restriction have been deployed to a tenant from
+this repository.
+
 ## 4. Check before running
 
 **Mandatory before the first run of any baseline that contains an Android or

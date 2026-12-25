@@ -113,12 +113,46 @@ Neither policy has been deployed from this repository. The files pass
 each platform before any Conditional Access policy that requires app protection
 is enforced.
 
+## Assignment filters and the enrolment restriction
+
+These are not policies. They support the device policies above and are
+optional.
+
+| Files | What they are | Notes |
+|---|---|---|
+| `AssignmentFilterTemplate/*-corporate-devices.json` | Four filters, one per platform, matching devices whose ownership in Intune is Corporate. | The ones the baseline uses. In include mode on a device policy they keep it off personal devices. |
+| `AssignmentFilterTemplate/*-personal-devices.json` | Four filters matching devices whose ownership is Personal. | For a policy meant only for devices staff own. No policy in the baseline uses them. |
+| `EnrollmentRestrictionTemplate/windows-block-personal-enrolment.json` | A Windows device platform restriction with personally owned devices blocked. | Reaches a tenant assigned to nobody. Also refuses a PC joined to Entra ID without Autopilot. |
+
+- The filters go by ownership because that is what separates this baseline's
+  devices from the rest: every device policy here assumes a company device.
+  Ownership is set by how a device enrolled, so it is only as good as the
+  tenant's enrolment routes. An iPhone, iPad or Mac that did not come through
+  Automated Device Enrollment, and whose serial number was not registered
+  beforehand, is Personal until someone changes it.
+- A filter is one fixed rule and nothing else: `(device.deviceOwnership -eq
+  "Corporate")` or the same with `"Personal"`. `validate.py` pins each rule,
+  name and platform, because a policy finds its filter by name and a widened
+  rule would quietly widen every policy that uses it.
+- The enrolment restriction is Windows only. Personal iPhones, iPads and
+  Android phones are covered by app protection, which needs no enrolment, so
+  whether they may also enrol is left to each customer.
+- The restriction carries no assignment, no priority and no OS version limit.
+  Who it applies to is decided in Intune, tenant by tenant, after the
+  customer's way of setting up PCs has been checked. `validate.py` fails if the
+  template is ever changed to assign itself.
+- Checked by running CIPP 11.6.1's own Baselines code on the files offline: a
+  missing filter is created with the template's values, an identical one is
+  left alone, a changed rule is put back, and the restriction is created
+  unassigned and a hand-made assignment is not touched. Not yet deployed to a
+  tenant.
+
 ## What the policies do not provide
 
 The repository is a security baseline, not a complete tenant build. It does not
 by itself provide:
 
-- policy assignment or production group design;
+- policy assignment or production group design, beyond the ownership filters;
 - Windows update rings or feature-update deployment;
 - Defender for Endpoint onboarding/tamper protection;
 - Apple or Managed Google Play token setup and application acquisition;

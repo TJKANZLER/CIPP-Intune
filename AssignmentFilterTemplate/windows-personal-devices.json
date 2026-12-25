@@ -1,0 +1,13 @@
+{
+  "PartitionKey": "AssignmentFilterTemplate",
+  "RowKey": "d13e265a-df9e-513b-9131-3f53843367a9",
+  "GUID": "d13e265a-df9e-513b-9131-3f53843367a9",
+  "JSON": {
+    "displayName": "Baseline - Windows - Personal devices",
+    "description": "Matches Windows devices whose ownership in Intune is Personal. For a policy meant only for devices staff own. No policy in the baseline uses it.",
+    "platform": "windows10AndLater",
+    "rule": "(device.deviceOwnership -eq \"Personal\")",
+    "assignmentFilterManagementType": "devices",
+    "GUID": "d13e265a-df9e-513b-9131-3f53843367a9"
+  }
+}

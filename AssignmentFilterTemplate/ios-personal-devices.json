@@ -1,0 +1,13 @@
+{
+  "PartitionKey": "AssignmentFilterTemplate",
+  "RowKey": "88c3cae8-d9f8-57c7-98ad-637943e01e5c",
+  "GUID": "88c3cae8-d9f8-57c7-98ad-637943e01e5c",
+  "JSON": {
+    "displayName": "Baseline - iOS/iPadOS - Personal devices",
+    "description": "Matches iPhones and iPads whose ownership in Intune is Personal. For a policy meant only for devices staff own. No policy in the baseline uses it.",
+    "platform": "iOS",
+    "rule": "(device.deviceOwnership -eq \"Personal\")",
+    "assignmentFilterManagementType": "devices",
+    "GUID": "88c3cae8-d9f8-57c7-98ad-637943e01e5c"
+  }
+}

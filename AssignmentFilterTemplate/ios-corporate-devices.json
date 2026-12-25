@@ -1,0 +1,13 @@
+{
+  "PartitionKey": "AssignmentFilterTemplate",
+  "RowKey": "77c1ee55-040c-575c-bdb7-4b05923ca8dd",
+  "GUID": "77c1ee55-040c-575c-bdb7-4b05923ca8dd",
+  "JSON": {
+    "displayName": "Baseline - iOS/iPadOS - Corporate devices",
+    "description": "Matches iPhones and iPads whose ownership in Intune is Corporate. Use it in include mode on the iOS/iPadOS policies in the baseline so they skip a personal iPhone or iPad.",
+    "platform": "iOS",
+    "rule": "(device.deviceOwnership -eq \"Corporate\")",
+    "assignmentFilterManagementType": "devices",
+    "GUID": "77c1ee55-040c-575c-bdb7-4b05923ca8dd"
+  }
+}

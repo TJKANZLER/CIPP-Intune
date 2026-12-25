@@ -1,0 +1,13 @@
+{
+  "PartitionKey": "AssignmentFilterTemplate",
+  "RowKey": "67d94ed4-3e0d-5fd2-bc15-46fd1e68a07d",
+  "GUID": "67d94ed4-3e0d-5fd2-bc15-46fd1e68a07d",
+  "JSON": {
+    "displayName": "Baseline - macOS - Personal devices",
+    "description": "Matches Macs whose ownership in Intune is Personal. For a policy meant only for devices staff own. No policy in the baseline uses it.",
+    "platform": "macOS",
+    "rule": "(device.deviceOwnership -eq \"Personal\")",
+    "assignmentFilterManagementType": "devices",
+    "GUID": "67d94ed4-3e0d-5fd2-bc15-46fd1e68a07d"
+  }
+}

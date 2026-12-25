@@ -164,6 +164,54 @@ APP_PROTECTION_REQUIRED = {
     "managedBrowserToOpenLinksRequired": True,
     "managedBrowser": "microsoftEdge",
 }
+# Assignment filters and the enrolment restriction, stored in CIPP's own template format.
+# file -> (fixed template GUID, display name, Graph platform, ownership the rule matches).
+# CIPP finds a filter on a tenant by its display name and a policy names its filter the same
+# way, so neither the GUID nor the name can change once a tenant has the filter.
+ASSIGNMENT_FILTERS = {
+    "AssignmentFilterTemplate/windows-corporate-devices.json": (
+        "918e7088-470f-5760-97cd-9813466f9d8f", "Baseline - Windows - Corporate devices", "windows10AndLater", "Corporate"),
+    "AssignmentFilterTemplate/windows-personal-devices.json": (
+        "d13e265a-df9e-513b-9131-3f53843367a9", "Baseline - Windows - Personal devices", "windows10AndLater", "Personal"),
+    "AssignmentFilterTemplate/ios-corporate-devices.json": (
+        "77c1ee55-040c-575c-bdb7-4b05923ca8dd", "Baseline - iOS/iPadOS - Corporate devices", "iOS", "Corporate"),
+    "AssignmentFilterTemplate/ios-personal-devices.json": (
+        "88c3cae8-d9f8-57c7-98ad-637943e01e5c", "Baseline - iOS/iPadOS - Personal devices", "iOS", "Personal"),
+    "AssignmentFilterTemplate/android-corporate-devices.json": (
+        "863a9204-7753-51a3-9fba-935bbdc350f6", "Baseline - Android Enterprise - Corporate devices", "androidForWork", "Corporate"),
+    "AssignmentFilterTemplate/android-personal-devices.json": (
+        "6dcb7f97-b3b6-5d68-b19b-28648946b288", "Baseline - Android Enterprise - Personal devices", "androidForWork", "Personal"),
+    "AssignmentFilterTemplate/macos-corporate-devices.json": (
+        "3ee14c66-b125-5a7b-b5c9-60d2f6d8d37b", "Baseline - macOS - Corporate devices", "macOS", "Corporate"),
+    "AssignmentFilterTemplate/macos-personal-devices.json": (
+        "67d94ed4-3e0d-5fd2-bc15-46fd1e68a07d", "Baseline - macOS - Personal devices", "macOS", "Personal"),
+}
+ASSIGNMENT_FILTER_KEYS = {"displayName", "description", "platform", "rule", "assignmentFilterManagementType", "GUID"}
+# CIPP matches a filter name with -like when it assigns a policy, so these would act as wildcards.
+WILDCARD_CHARACTERS = set("*?[]")
+
+ENROLMENT_RESTRICTION_FILE = "EnrollmentRestrictionTemplate/windows-block-personal-enrolment.json"
+ENROLMENT_RESTRICTION_GUID = "8d6dd27d-f921-5773-903a-ed0b706c4254"
+# Every setting of the restriction, exactly. AssignTo "On" is CIPP's value for "do not assign":
+# the restriction reaches a tenant assigned to nobody, and CIPP then leaves its assignment alone.
+ENROLMENT_RESTRICTION_SETTINGS = {
+    "displayName": "Baseline - Windows - Block personal enrolment",
+    "platform": "windows",
+    "priority": None,
+    "platformBlocked": False,
+    "personalDeviceEnrollmentBlocked": True,
+    "osMinimumVersion": "",
+    "osMaximumVersion": "",
+    "deviceAdminPlatformBlocked": False,
+    "deviceAdminPersonalDeviceEnrollmentBlocked": False,
+    "deviceAdminOsMinimumVersion": "",
+    "deviceAdminOsMaximumVersion": "",
+    "deviceAdminBlockedManufacturers": [],
+    "AssignTo": "On",
+    "customGroup": "",
+    "GUID": ENROLMENT_RESTRICTION_GUID,
+}
+
 ISO_DURATION = re.compile(r"^P(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$")
 
 
@@ -766,6 +814,101 @@ def check_generated(catalog):
     return problems
 
 
+def read_cipp_row(filename, partition, guid):
+    """Return (the JSON column as an object, problems) for a file in CIPP's own template format."""
+    path = HERE / filename
+    try:
+        stored = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return None, [f"{filename}: cannot read valid JSON - {exc}"]
+    if not isinstance(stored, dict):
+        return None, [f"{filename}: must be a JSON object"]
+
+    problems = []
+    extra = sorted(set(stored) - {"PartitionKey", "RowKey", "GUID", "JSON"})
+    if extra:
+        # Package, SHA, Source and the like are set by CIPP; a file that carries them overrides CIPP.
+        problems.append(f"{filename}: carries unexpected column(s): {extra}")
+    if stored.get("PartitionKey") != partition:
+        problems.append(f"{filename}: PartitionKey must be {partition}")
+    if stored.get("RowKey") != guid or stored.get("GUID") != guid:
+        problems.append(f"{filename}: RowKey and GUID must both be {guid}")
+    body = stored.get("JSON")
+    if not isinstance(body, dict):
+        return None, problems + [f"{filename}: JSON must hold an object"]
+    if body.get("GUID") != guid:
+        problems.append(f"{filename}: the GUID inside JSON must match RowKey")
+    return body, problems
+
+
+def check_supporting_templates():
+    """Assignment filters, the enrolment restriction, and no stray JSON for CIPP to import."""
+    problems = []
+
+    names = []
+    for filename, (guid, name, platform, ownership) in ASSIGNMENT_FILTERS.items():
+        body, found = read_cipp_row(filename, "AssignmentFilterTemplate", guid)
+        problems += found
+        if body is None:
+            continue
+        if set(body) != ASSIGNMENT_FILTER_KEYS:
+            problems.append(f"{filename}: must hold exactly {sorted(ASSIGNMENT_FILTER_KEYS)}")
+        if body.get("displayName") != name:
+            problems.append(f"{filename}: displayName must be {name!r}; policies name the filter by it")
+        if WILDCARD_CHARACTERS & set(str(body.get("displayName", ""))):
+            problems.append(f"{filename}: displayName must not contain * ? [ or ]")
+        if body.get("platform") != platform:
+            problems.append(f"{filename}: platform must be {platform}")
+        if body.get("assignmentFilterManagementType") != "devices":
+            problems.append(f"{filename}: assignmentFilterManagementType must be devices")
+        expected_rule = f'(device.deviceOwnership -eq "{ownership}")'
+        if body.get("rule") != expected_rule:
+            problems.append(f"{filename}: rule must be exactly {expected_rule}")
+        description = body.get("description")
+        if not isinstance(description, str) or not 20 <= len(description) <= 500:
+            problems.append(f"{filename}: description must be 20 to 500 characters")
+        elif ownership == "Personal" and "No policy in the baseline uses it" not in description:
+            problems.append(f"{filename}: a personal-device filter must say that no baseline policy uses it")
+        names.append(str(body.get("displayName", "")).lower())
+    duplicates = sorted({name for name in names if names.count(name) > 1})
+    if duplicates:
+        problems.append(f"AssignmentFilterTemplate: duplicate display names: {duplicates}")
+
+    body, found = read_cipp_row(ENROLMENT_RESTRICTION_FILE, "EnrollmentRestrictionTemplate", ENROLMENT_RESTRICTION_GUID)
+    problems += found
+    if body is not None:
+        settings = {key: value for key, value in body.items() if key != "description"}
+        if settings != ENROLMENT_RESTRICTION_SETTINGS:
+            changed = sorted(
+                key for key in set(settings) | set(ENROLMENT_RESTRICTION_SETTINGS)
+                if settings.get(key, "<missing>") != ENROLMENT_RESTRICTION_SETTINGS.get(key, "<missing>")
+            )
+            problems.append(
+                f"{ENROLMENT_RESTRICTION_FILE}: these settings differ from the pinned restriction: {changed}. "
+                "It must block personal Windows devices only, set no priority and assign to nobody."
+            )
+        description = body.get("description")
+        if not isinstance(description, str) or "unassigned" not in description:
+            problems.append(f"{ENROLMENT_RESTRICTION_FILE}: the description must say the restriction arrives unassigned")
+
+    # CIPP imports every .json file in the repository, whatever folder it is in.
+    expected = set(ASSIGNMENT_FILTERS) | {ENROLMENT_RESTRICTION_FILE}
+    for path in sorted(HERE.rglob("*.json")):
+        relative = path.relative_to(HERE)
+        if any(part.startswith(".") or part == "__pycache__" for part in relative.parts):
+            continue
+        name = relative.as_posix()
+        if name in expected or re.match(r"^(IntuneTemplate/)?[0-9][0-9]-[^/]+\.json$", name):
+            continue
+        problems.append(f"{name}: unexpected JSON file. CIPP would import it; rename it or list it in validate.py")
+
+    if not problems:
+        print(f"  ok  assignment filters  ({len(ASSIGNMENT_FILTERS)} filters, fixed IDs, names and rules)")
+        print("  ok  enrolment restriction  (blocks personal Windows devices only, assigned to nobody)")
+        print("  ok  no stray JSON files for CIPP to import")
+    return problems
+
+
 def check_manifest_and_tokens():
     problems = []
     manifest_path = HERE / "manifest.cipp"
@@ -848,6 +991,7 @@ def main():
     problems += check_manifest_and_tokens()
     problems += check_windows_compliance_pair()
     problems += check_app_protection_pair()
+    problems += check_supporting_templates()
 
     if problems:
         print(f"\n{len(problems)} problem(s):", file=sys.stderr)
