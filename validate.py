@@ -23,7 +23,9 @@ Checks performed:
  11. the embedded Microsoft Edge managed-app payload has the expected package, keys and value types
  12. the supervised iOS restrictions and declarative update policy preserve their safety-critical posture
  13. the two Windows compliance policies differ only in the three Microsoft Defender checks
- 13. the macOS FileVault policy keeps Defer enabled alongside enablement in Setup Assistant
+ 14. the macOS FileVault policy keeps Defer enabled alongside enablement in Setup Assistant
+ 15. the two app protection policies carry no tenant data, never wipe on a failed check, cover
+     every Microsoft app on every device type, and agree with each other on shared settings
 
 Run:  python3 validate.py
       python3 validate.py --refresh   # force fresh Microsoft/CIPP schema data
@@ -67,6 +69,8 @@ HAND_AUTHORED = {
     "31-android-launcher-branding.json": "intune-deviceconfig-androiddeviceownergeneraldeviceconfiguration",
     "IntuneTemplate/32-android-edge-browser.json": "intune-apps-androidmanagedstoreappconfiguration",
     "33-ios-supervised-device-restrictions.json": "intune-deviceconfig-iosgeneraldeviceconfiguration",
+    "IntuneTemplate/40-ios-app-protection.json": "intune-mam-iosmanagedappprotection",
+    "IntuneTemplate/41-android-app-protection.json": "intune-mam-androidmanagedappprotection",
 }
 
 ALLOWED_CIPP_TOKENS = {
@@ -123,6 +127,44 @@ EDGE_STRING_SETTINGS = {
     "EdgeNewTabPageLayout": {"focused"},
 }
 EDGE_CIPP_TEMPLATE_GUID = "1512f9e1-09af-5411-b1c5-febc1d8af922"
+
+# Files stored in CIPP's own template format: file -> (fixed template GUID, CIPP template type).
+# The GUID is the template's row in CIPP. Changing it makes CIPP import a second copy.
+NATIVE_TEMPLATES = {
+    "IntuneTemplate/32-android-edge-browser.json": (EDGE_CIPP_TEMPLATE_GUID, "AppConfiguration"),
+    "IntuneTemplate/40-ios-app-protection.json": ("22480bbe-f849-5368-95ae-cec5405dc450", "AppProtection"),
+    "IntuneTemplate/41-android-app-protection.json": ("81505cb7-30d2-5bd7-90a3-45b4142c1f90", "AppProtection"),
+}
+
+APP_PROTECTION = {
+    "IntuneTemplate/40-ios-app-protection.json": "#microsoft.graph.iosManagedAppProtection",
+    "IntuneTemplate/41-android-app-protection.json": "#microsoft.graph.androidManagedAppProtection",
+}
+# Read-only or tenant-specific properties Graph returns on a read. CIPP strips most of them on
+# deploy, but a template that carries them is a capture from a tenant, not a baseline.
+APP_PROTECTION_FORBIDDEN = {
+    "id", "version", "createdDateTime", "lastModifiedDateTime", "isAssigned",
+    "deployedAppCount", "apps", "assignments",
+}
+# Shared settings that are allowed to differ between the iOS/iPadOS and Android policies.
+APP_PROTECTION_PLATFORM_FIELDS = {"@odata.type", "displayName", "description", "minimumRequiredOsVersion"}
+# The posture both policies must keep: property -> required value.
+APP_PROTECTION_REQUIRED = {
+    "appGroupType": "allMicrosoftApps",
+    "targetedAppManagementLevels": "unspecified",
+    "allowedOutboundDataTransferDestinations": "managedApps",
+    "allowedOutboundClipboardSharingLevel": "managedAppsWithPasteIn",
+    "dataBackupBlocked": True,
+    "saveAsBlocked": True,
+    "deviceComplianceRequired": True,
+    "appActionIfDeviceComplianceRequired": "block",
+    "appActionIfUnableToAuthenticateUser": "block",
+    "pinRequired": True,
+    "simplePinBlocked": True,
+    "managedBrowserToOpenLinksRequired": True,
+    "managedBrowser": "microsoftEdge",
+}
+ISO_DURATION = re.compile(r"^P(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$")
 
 
 # URLs that an explicit --refresh could not download. main() fails the run if any exist.
@@ -386,7 +428,10 @@ def unwrap_cipp_native_template(filename, stored):
 
     problems = []
     row_key = stored.get("RowKey")
-    if row_key != EDGE_CIPP_TEMPLATE_GUID:
+    expected_guid, expected_type = NATIVE_TEMPLATES.get(filename, (None, None))
+    if expected_guid is None:
+        problems.append(f"{filename}: stored in CIPP's own format but not listed in NATIVE_TEMPLATES")
+    if row_key != expected_guid:
         problems.append(f"{filename}: native wrapper has an unexpected or missing RowKey")
     if stored.get("GUID") != row_key:
         problems.append(f"{filename}: native wrapper GUID and RowKey must match")
@@ -404,8 +449,12 @@ def unwrap_cipp_native_template(filename, stored):
     except (TypeError, json.JSONDecodeError) as exc:
         return {}, problems + [f"{filename}: invalid native CIPP wrapper - {exc}"]
 
-    if record.get("Type") != "AppConfiguration":
-        problems.append(f"{filename}: native wrapper Type must be AppConfiguration")
+    if record.get("Type") != expected_type:
+        problems.append(f"{filename}: native wrapper Type must be {expected_type}")
+    extra_keys = sorted(set(stored) - {"PartitionKey", "RowKey", "GUID", "JSON"})
+    if extra_keys:
+        # Package, SHA, Source and the like are set by CIPP; a file that carries them overrides CIPP.
+        problems.append(f"{filename}: native wrapper carries unexpected column(s): {extra_keys}")
     if record.get("GUID") != row_key:
         problems.append(f"{filename}: embedded template GUID must match RowKey")
     if record.get("Displayname") != policy.get("displayName"):
@@ -413,6 +462,70 @@ def unwrap_cipp_native_template(filename, stored):
     if record.get("Description") != policy.get("description"):
         problems.append(f"{filename}: wrapper and policy descriptions differ")
     return policy, problems
+
+
+def check_app_protection(filename, data):
+    """App protection policies: no tenant data, no wipe actions, full app and device coverage."""
+    expected_type = APP_PROTECTION.get(filename)
+    if not expected_type:
+        return []
+    problems = []
+    if data.get("@odata.type") != expected_type:
+        problems.append(f"{filename}: @odata.type must be {expected_type}")
+    carried = sorted(APP_PROTECTION_FORBIDDEN & set(data))
+    if carried:
+        problems.append(f"{filename}: carries read-only or tenant properties: {carried}")
+    odata = sorted(k for k in data if "@odata" in k and k != "@odata.type")
+    if odata:
+        problems.append(f"{filename}: carries Graph response metadata: {odata}")
+    for prop, wanted in APP_PROTECTION_REQUIRED.items():
+        if data.get(prop) != wanted:
+            problems.append(f"{filename}: {prop} must be {wanted!r}, found {data.get(prop)!r}")
+    # A failed check must lock the app, never erase it. Only the offline period may wipe.
+    wipes = sorted(k for k, v in data.items() if v == "wipe")
+    if wipes:
+        problems.append(f"{filename}: must not wipe on a failed check: {wipes}")
+    if not isinstance(data.get("minimumPinLength"), int) or data["minimumPinLength"] < 6:
+        problems.append(f"{filename}: minimumPinLength must be 6 or more")
+    for prop in ("periodOfflineBeforeAccessCheck", "periodOnlineBeforeAccessCheck",
+                 "periodOfflineBeforeWipeIsEnforced", "periodBeforePinReset",
+                 "pinRequiredInsteadOfBiometricTimeout"):
+        value = data.get(prop)
+        if not isinstance(value, str) or value == "P" or not ISO_DURATION.match(value):
+            problems.append(f"{filename}: {prop} must be an ISO 8601 duration, found {value!r}")
+    wipe_after = re.match(r"^P(\d+)D$", str(data.get("periodOfflineBeforeWipeIsEnforced")))
+    if not wipe_after or int(wipe_after.group(1)) < 30:
+        problems.append(f"{filename}: periodOfflineBeforeWipeIsEnforced must be 30 days or more, in days")
+    if not re.fullmatch(r"%[a-z]+minimumosversion%", str(data.get("minimumRequiredOsVersion"))):
+        problems.append(f"{filename}: minimumRequiredOsVersion must be the platform's CIPP variable")
+    if filename.endswith("android-app-protection.json"):
+        for prop in ("appActionIfSamsungKnoxAttestationRequired",):
+            # Microsoft: the Knox check applies to every targeted device, so it locks out non-Samsung phones.
+            if data.get(prop) is not None:
+                problems.append(f"{filename}: {prop} must stay unset without a Samsung-only assignment filter")
+        if data.get("requiredAndroidSafetyNetDeviceAttestationType") != "basicIntegrityAndDeviceCertification":
+            problems.append(f"{filename}: the Google device integrity check must be required")
+        if data.get("deviceLockRequired") is not True or data.get("appActionIfDeviceLockNotSet") != "block":
+            problems.append(f"{filename}: a device screen lock must be required")
+    return problems
+
+
+def check_app_protection_pair():
+    """The iOS/iPadOS and Android policies must give the same answer for every shared setting."""
+    policies = {}
+    for filename in APP_PROTECTION:
+        try:
+            stored = json.loads((HERE / filename).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            return [f"{filename}: cannot read - {exc}"]
+        policies[filename], _ = unwrap_cipp_native_template(filename, stored)
+    (ios_name, ios), (android_name, android) = sorted(policies.items())
+    shared = (set(ios) & set(android)) - APP_PROTECTION_PLATFORM_FIELDS
+    differing = sorted(k for k in shared if ios[k] != android[k])
+    if differing:
+        return [f"app protection pair: {ios_name} and {android_name} differ in shared settings {differing}"]
+    print(f"  ok  app protection pair  ({len(shared)} shared settings agree)")
+    return []
 
 
 # The Windows compliance policy and its alternative for devices whose active antivirus is
@@ -487,6 +600,7 @@ def check_hand_authored(refresh=False, max_age_hours=24):
         problems += check_edge_managed_configuration(filename, data)
         problems += check_android_tenant_tokens(filename, data)
         problems += check_ios_policy_safety(filename, data)
+        problems += check_app_protection(filename, data)
 
         for prop in set(data) - POLICY_IDENTITY_FIELDS:
             property_owners.setdefault((resource, prop), set()).add(filename)
@@ -682,7 +796,7 @@ def check_manifest_and_tokens():
     if orphaned:
         problems.append(f"manifest.cipp: entries without policy files: {orphaned}")
 
-    allowed_types = {"AppConfiguration", "Catalog", "Device", "deviceCompliancePolicies"}
+    allowed_types = {"AppConfiguration", "AppProtection", "Catalog", "Device", "deviceCompliancePolicies"}
     for index, entry in enumerate(entries):
         if not isinstance(entry, dict):
             problems.append(f"manifest.cipp: entry {index} is not an object")
@@ -733,6 +847,7 @@ def main():
     print("\nBundle integrity:")
     problems += check_manifest_and_tokens()
     problems += check_windows_compliance_pair()
+    problems += check_app_protection_pair()
 
     if problems:
         print(f"\n{len(problems)} problem(s):", file=sys.stderr)

@@ -28,8 +28,9 @@ wave numbers match [manifest.cipp](manifest.cipp) and are explained under
 ## Android Enterprise fully managed
 
 These policies are for corporate-owned, single-user fully managed devices. They
-are not a BYOD/MAM baseline and are not suitable for shared/dedicated kiosk devices
-without redesign.
+are not suitable for shared/dedicated kiosk devices without redesign. Personal
+Android phones get the app protection policy described under *App protection*
+and none of these.
 
 | File | Wave | What it does | Pilot evidence and cautions |
 |---|---:|---|---|
@@ -42,7 +43,8 @@ without redesign.
 
 These policies assume corporate ownership, Apple Business Manager Automated
 Device Enrollment, supervision, user affinity and Setup Assistant with modern
-authentication. Personal Apple devices remain a separate BYOD/MAM service.
+authentication. Personal Apple devices get the app protection policy described
+under *App protection* and none of these.
 
 | File | Wave | What it does | Pilot evidence and cautions |
 |---|---:|---|---|
@@ -63,6 +65,54 @@ tenant-specific objects without storing their secrets here.
 | `21-macos-sc-gatekeeper-firewall.json` | 2 | Enables the application firewall, Gatekeeper/System Policy Control and XProtect sample submission. | Test signed line-of-business applications, inbound services, remote support and approved security tooling. |
 | `04-compliance-macos.json` | 3 | Evaluates FileVault, firewall (with stealth mode), System Integrity Protection and Gatekeeper. Requires a password: simple passwords blocked, minimum length 8, required after 15 minutes of inactivity. It does not check the macOS version. | Configure and verify FileVault/Gatekeeper first and tell users about the password rule. The file has no OS floor; add one to a client-specific copy if the customer needs it. Review Conditional Access. |
 
+## App protection for phones and tablets
+
+These two policies protect work data inside Microsoft apps. They apply to the
+user, not the device, so they work on a personal phone that is not enrolled as
+well as on a corporate one. They are the policies a Conditional Access rule
+that requires app protection depends on: without one assigned, that rule blocks
+the user's phone.
+
+| File | Wave | What it does | Pilot evidence and cautions |
+|---|---:|---|---|
+| `IntuneTemplate/40-ios-app-protection.json` | 2 | Keeps work data inside managed apps, OneDrive and SharePoint. Blocks iCloud backup of work data and saving copies elsewhere. Copy and paste out of work apps is blocked; paste in is allowed. Opens links in Microsoft Edge. Hides message content in notifications. Requires a six-digit app PIN, with Face ID or Touch ID allowed. Blocks jailbroken devices, disabled accounts and iOS versions below the tenant's floor. | Set `iosminimumosversion`. On a pilot iPhone confirm Outlook, Teams and OneDrive show the app protection prompt, ask for a PIN, refuse to paste work text into a personal app, and open a link in Edge. A Conditional Access policy that requires app protection also needs Microsoft Authenticator installed on the iPhone. |
+| `IntuneTemplate/41-android-app-protection.json` | 2 | The same on Android, plus: blocks screenshots of work apps, encrypts app data, requires a device screen lock, and requires the phone to pass Google's device integrity check and have Google Play Protect scanning on. | Set `androidminimumosversion`. The Company Portal app must be installed (the user signs in to nothing in it and does not enrol). Run the same checks as iOS, and test on the oldest Android model in use. |
+
+Both policies:
+
+- cover **all Microsoft apps** (`appGroupType` `allMicrosoftApps`) on **all
+  device types** (`targetedAppManagementLevels` `unspecified`), so one policy
+  per platform serves enrolled and personal devices;
+- never wipe on a failed check. A failed check blocks the app until it is put
+  right. The only wipe is of the work data in an app that has not contacted
+  Intune for 30 days, and that data returns when the user signs in again;
+- can only be assigned to groups. Intune does not accept All users or All
+  devices for app protection, and CIPP refuses those choices;
+- do not cover apps from other vendors. A tenant that needs a non-Microsoft
+  app protected adds its own policy for that app in Intune.
+
+They follow Microsoft's
+[Level 2 enterprise enhanced data protection](https://learn.microsoft.com/en-us/intune/app-management/protection/data-protection-framework)
+as published on 16 November 2026, with these deliberate differences:
+
+| Setting | Microsoft Level 2 | This baseline | Why |
+|---|---|---|---|
+| App PIN | 4 digits, simple PIN allowed | 6 digits, simple PIN blocked | Matches the six-digit passcode the device policies in this repository require. These are Microsoft's Level 3 values. |
+| Where copies may be saved | OneDrive, SharePoint, Photo Library | OneDrive, SharePoint | Saving to the photo library puts work images in the user's personal photos and their personal cloud backup. |
+| Android integrity evaluation | Hardware-backed key | Basic | Hardware-backed evaluation locks out personal phones that no longer get security updates. Change `requiredAndroidSafetyNetEvaluationType` to `hardwareBacked` for a tenant that accepts that. |
+| Android device lock | Medium complexity | Any screen lock | Medium complexity locks out a phone unlocked by pattern. The six-digit app PIN protects the work data either way. |
+| Android minimum security patch | A set date | Not set | Patch dates on personal phones depend on the manufacturer, so one date cannot be right for a mixed estate. The OS floor and integrity check apply instead. |
+| Samsung Knox attestation | Block | Not set | Microsoft states the Knox check applies to every targeted device, so it needs a Samsung-only assignment filter. Without one it would lock out other makes. |
+
+Everything else is Microsoft's Level 2 value, including two the user will
+notice: links from work apps open in Microsoft Edge, and notifications from
+work apps no longer show the message content.
+
+Neither policy has been deployed from this repository. The files pass
+`validate.py` and CIPP's own template check, but prove them on a pilot phone of
+each platform before any Conditional Access policy that requires app protection
+is enforced.
+
 ## What the policies do not provide
 
 The repository is a security baseline, not a complete tenant build. It does not
@@ -75,7 +125,7 @@ by itself provide:
 - Autopilot, ADE, Android enrollment token or zero-touch ownership workflows;
 - customer Wi-Fi secrets or app inventories;
 - macOS update and Defender PPPC/system-extension prerequisites;
-- App Protection/MAM for personally owned devices;
+- app protection for apps from other vendors, or for Windows;
 - compliant-device Conditional Access.
 
 Those items belong in the tenant bootstrap and customer rollout record. Never
@@ -92,6 +142,7 @@ infer their presence merely because these templates imported successfully.
 | iOS restrictions | Personal Apple/iCloud services, AirDrop, ordinary computer pairing, App Store installation and device personalisation are unavailable; approved managed apps still deploy. |
 | Compliance | A device can become noncompliant before access is blocked; Conditional Access determines the final user-access effect. Windows and macOS compliance also require a device password (minimum 8, 15-minute lock); Windows users can be prompted to change a password that already meets the rule. |
 | Managed updates | Supported Apple devices are forced to the latest supported release after the configured deadline. |
+| App protection | Users are asked to set a six-digit PIN for work apps and may be asked to install Microsoft Edge. Work text cannot be pasted into personal apps, work files cannot be saved outside OneDrive and SharePoint, links open in Edge, and notifications hide the message content. Android users must have the Company Portal app installed and cannot screenshot work apps. |
 | ASR enforcement | Office/script/executable behaviors can be blocked; audit evidence and exclusions are required first. |
 
 ## Verification standard
@@ -137,7 +188,7 @@ Company Portal and all other iOS apps must come from Apple Business Manager Apps
 
 **Wave 1 — establish controls and telemetry.** Defender AV, Windows Firewall and **ASR in audit mode**. Start with a representative pilot, check conflicts, then expand.
 
-**Wave 2 — remediate with a pilot group first.** BitLocker, Windows Hello, OS hardening, Credential Guard, Windows LAPS, macOS FileVault/Gatekeeper, Android restrictions, Android Launcher branding, the Edge mobile baseline, supervised iOS restrictions and Apple DDM updates. Each can visibly change behavior or depends on hardware:
+**Wave 2 — remediate with a pilot group first.** BitLocker, Windows Hello, OS hardening, Credential Guard, Windows LAPS, macOS FileVault/Gatekeeper, Android restrictions, Android Launcher branding, the Edge mobile baseline, supervised iOS restrictions, Apple DDM updates and the two app protection policies. Each can visibly change behavior or depends on hardware:
 - **BitLocker** — confirm the recovery key actually lands in Entra ID on a pilot device. A device that encrypts without a retrievable key is a support incident waiting to happen.
 - **Credential Guard / HVCI** — needs VBS-capable hardware and can break old kernel-mode drivers. The baseline uses the remotely reversible **without UEFI lock** values. It sets *Require Platform Security Features* to **Secure Boot and DMA** (`requireplatformsecurityfeatures_3`), so it needs an IOMMU. Microsoft: "Any computer without IOMMUs will not have VBS or memory integrity protection". On hardware or virtual machines without one, VBS does not run and Credential Guard and memory integrity give no protection even though the policy is assigned. Confirm on every pilot hardware model, and on any virtual desktops in scope, that VBS is actually running before relying on this policy or turning on the VBS compliance checks.
 - **Windows LAPS** — the policy names no account and does not turn on automatic account management, so Windows LAPS manages the built-in local Administrator account. The policy does not enable that account. The managed account must be **enabled** on the device to be usable for recovery; an account that merely exists is not enough. Confirm on a pilot device that the managed account is enabled, its password escrows to Entra ID and can be used to sign in, and recovery roles are least-privileged.
@@ -147,6 +198,7 @@ Company Portal and all other iOS apps must come from Apple Business Manager Apps
 - **Android Launcher and branding** — single-user fully managed devices only. Assign Microsoft Launcher as Required and define the tenant's `androidwallpaperurl` CIPP variable before deploying the policy.
 - **Android Microsoft Edge** — approve and require Edge first, then define `androidedgeappid`. The default-browser policy registers Edge where Android permits it; some devices still require one user confirmation. Test business sites and password autofill on the pilot.
 - **iOS/iPadOS supervised restrictions** — use ADE and supervision. Test Outlook contact export, managed/unmanaged data flow, USB Files access, AirDrop, screenshots, personal Apple Account and recovery workflows before changing the documented core decisions.
+- **App protection** — assign to a pilot group of users, in a baseline of its own. It needs no enrolment and no compliance policy. Set the OS floor variables first. Where a user already has another app protection policy for the same apps, Intune applies both and in most cases takes the more restrictive setting, so replace an older policy for the pilot users instead of adding to it. Enforce a Conditional Access policy that requires app protection only after the pilot phones show the policy applied.
 - **Apple managed updates** — the DDM policy requires iOS/iPadOS 17 or later and enforces the latest device-supported version after seven days. Verify the actual OS version and update reporting on each supported model.
 
 **Wave 3 — compliance after remediation is healthy.** Set the Android and iOS OS and patch floor variables (the Windows and macOS compliance files carry no OS floor), verify configuration success, create notification templates, warn users about the Windows and macOS password rules, and review Conditional Access. Compliance uses a seven-day migration grace. Shorten it only after the estate is stable.
@@ -168,7 +220,7 @@ These controls need tenant and fleet data before wave 3:
 - **Android compliance notification template** — create the tenant's message template first and put its GUID in `androidcompliancenotificationtemplateid`. Referencing a GUID that does not exist in that tenant will fail deployment. iOS/iPadOS compliance likewise sends a notification at 24 hours from `ioscompliancenotificationtemplateid`. The Windows and macOS policies ship with block-only actions; add a notification to the live policy in Intune, because CIPP does not update the actions of an existing policy.
 - **iOS/iPadOS OS floor and notification** — define `iosminimumosversion` from the supported Apple model inventory and `ioscompliancenotificationtemplateid` from an existing Intune notification template. Never guess a floor before the supported hardware and current OS versions are known.
 
-Still intentionally **out of scope**: Windows Update rings/feature-update policy, Defender for Endpoint onboarding and tamper protection, macOS update/Defender PPPC prerequisites, Apple enrollment restrictions and token creation, Apps and Books acquisition/assignment, Managed Google Play app creation/assignment, tenant-specific kiosk app allowlists, and App Protection/MAM for BYOD. Treat these as tenant bootstrap responsibilities rather than assuming this set is a complete Intune architecture.
+Still intentionally **out of scope**: Windows Update rings/feature-update policy, Defender for Endpoint onboarding and tamper protection, macOS update/Defender PPPC prerequisites, Apple enrollment restrictions and token creation, Apps and Books acquisition/assignment, Managed Google Play app creation/assignment, tenant-specific kiosk app allowlists, and app protection for other vendors' apps or for Windows. Treat these as tenant bootstrap responsibilities rather than assuming this set is a complete Intune architecture.
 
 ## Design decisions
 

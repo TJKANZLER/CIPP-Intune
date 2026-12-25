@@ -5,7 +5,8 @@
     "(see New-CIPPIntuneTemplate.ps1 in CIPP-API): 'deviceCompliancePolicies' for",
     "compliance policies, 'Catalog' for Settings Catalog policies, 'Device' for classic",
     "deviceConfigurations profiles, 'AppConfiguration' for Android managed app",
-    "configuration policies.",
+    "configuration policies, 'AppProtection' for iOS/iPadOS and Android app protection",
+    "policies.",
     "",
     "assignOrder groups policies into rollout waves. Wave 1 establishes low-risk controls and",
     "audit telemetry. Wave 2 contains remediating controls that require a pilot. Wave 3 applies",
@@ -151,6 +152,22 @@
       "assignOrder": 2,
       "prerequisite": "Pilot the seven-day Apple Declarative Device Management deadline and 03:00 local install time on every supported model. Confirm the OS version actually changes; policy success alone is insufficient.",
       "note": "Uses Apple's DDM latest-software-update enforcement rather than the deprecated legacy MDM update workload."
+    },
+    {
+      "file": "IntuneTemplate/40-ios-app-protection.json",
+      "templateType": "AppProtection",
+      "platform": "iOS/iPadOS (enrolled and personal)",
+      "assignOrder": 2,
+      "prerequisite": "Define iosminimumosversion as a tenant CIPP variable. Assign to a pilot user group, never All devices: app protection applies to users. Confirm on a pilot phone that Outlook, Teams and OneDrive show the app protection prompt and ask for a PIN before a Conditional Access policy that requires app protection is enforced.",
+      "note": "Covers every Microsoft app on enrolled and personal devices. Other vendors' apps need their own policy in the tenant. Where a tenant already has an app protection policy for the same users, replace it rather than assign both."
+    },
+    {
+      "file": "IntuneTemplate/41-android-app-protection.json",
+      "templateType": "AppProtection",
+      "platform": "Android (enrolled and personal)",
+      "assignOrder": 2,
+      "prerequisite": "Define androidminimumosversion as a tenant CIPP variable. Assign to a pilot user group, never All devices: app protection applies to users. The Company Portal app must be installed on the phone, though the user does not enrol. Confirm on a pilot phone that Outlook, Teams and OneDrive show the app protection prompt and ask for a PIN before a Conditional Access policy that requires app protection is enforced.",
+      "note": "Covers every Microsoft app on enrolled and personal devices. Other vendors' apps need their own policy in the tenant. Where a tenant already has an app protection policy for the same users, replace it rather than assign both."
     },
     {
       "file": "12-win-sc-asr-rules-enforced.json",

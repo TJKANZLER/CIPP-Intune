@@ -1,5 +1,28 @@
 # Changes
 
+## 2026-12-25 — app protection for phones and tablets
+
+- Added `IntuneTemplate/40-ios-app-protection.json` and
+  `IntuneTemplate/41-android-app-protection.json` (23 policies now). They
+  protect work data in Microsoft apps on any iPhone, iPad or Android device,
+  enrolled or personal, and are what a Conditional Access policy that requires
+  app protection depends on.
+- Built on Microsoft's Level 2 enterprise enhanced data protection, with six
+  deliberate differences listed in `POLICY-GUIDE.md`. They cover all Microsoft
+  apps on all device types, never wipe on a failed check, and take the OS floor
+  from the same `iosminimumosversion` and `androidminimumosversion` variables
+  as the compliance policies.
+- Both files are stored in CIPP's own template format with a fixed ID, like the
+  Android Edge policy, so CIPP does not have to work out the type.
+- `validate.py` now checks both against Microsoft's Graph schema and against a
+  required posture, and checks that the two platforms agree on every shared
+  setting. `manifest.cipp` accepts the `AppProtection` type.
+- Corrected stale counts in the README and deployment guide left from when
+  `05` was added.
+- Checked with `validate.py --refresh` and with CIPP's own template check from
+  the 11.6.0 and 11.6.1 source: no errors or warnings. Not yet deployed to a
+  tenant.
+
 ## 2026-12-25 — deployment through Baselines
 
 Documentation only. No policy file changed, so CIPP has nothing to re-import.

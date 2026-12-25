@@ -40,9 +40,9 @@ This repository -> Saved Intune template in CIPP -> Baseline -> Live Intune poli
    and enter `TJKANZLER/CIPP-Intune`.
 2. **Import the templates.** Open **Tools → Template Library**, choose the
    repository under **Community Repository**, leave the branch as `main`, and
-   select **Submit**. CIPP imports all 21 templates and re-imports them every
+   select **Submit**. CIPP imports all 23 templates and re-imports them every
    seven days.
-3. **Check the result.** The Intune **Policy Templates** page lists 20
+3. **Check the result.** The Intune **Policy Templates** page lists 23
    templates named `Baseline - ...`, each with **Is Synced** ticked.
 
 Things to know:
@@ -69,8 +69,8 @@ template. For the Settings Catalog policies (files `10` to `21` and `34`) CIPP
 uses the name stored inside the policy file, for example
 `Baseline - Windows - Windows Firewall`, even when the saved template was
 cloned or renamed in CIPP. Compliance, device
-restriction and Edge app configuration policies are created under the saved
-template's name. Look for the right name when you check the result in Intune.
+restriction, Edge app configuration and app protection policies are created
+under the saved template's name. Look for the right name when you check the result in Intune.
 
 A cloned or renamed template of a Settings Catalog file therefore still
 resolves to the same live policy as the original. To give one a
@@ -106,7 +106,13 @@ scanning every policy file for `%name%` tokens:
 | `androidwallpaperurl` | `31-android-launcher-branding.json` | `microsoftLauncherCustomWallpaperImageUrl` |
 | `androidedgeappid` | `IntuneTemplate/32-android-edge-browser.json` | `targetedMobileApps` |
 | `iosminimumosversion` | `03-compliance-ios.json` | `osMinimumVersion` |
+| `iosminimumosversion` | `IntuneTemplate/40-ios-app-protection.json` | `minimumRequiredOsVersion` |
+| `androidminimumosversion` | `IntuneTemplate/41-android-app-protection.json` | `minimumRequiredOsVersion` |
 | `ioscompliancenotificationtemplateid` | `03-compliance-ios.json` | `notificationTemplateId` of the 24-hour notification action |
+
+The app protection policies use the same OS floor as the compliance policies,
+so a tenant has one minimum version per platform. A tenant that deploys only
+app protection still needs the variable for each platform it deploys.
 
 No other template uses a CIPP variable. `13-win-sc-firewall.json` contains
 `%SystemRoot%` in its three firewall log paths; that is a Windows environment
@@ -218,6 +224,34 @@ Apple APNs, Automated Device Enrollment and Apps and Books must be working befor
 enrolling a real device. The pilot group contains corporate device objects, not
 users. Do not run compliance until the supervised pilot device is enrolled,
 updated and working.
+
+#### App protection (phones and tablets, enrolled or personal)
+
+| Baseline | Policies | What they do |
+|---|---|---|
+| App Protection | iOS/iPadOS App Protection; Android App Protection | Keeps work data inside Microsoft apps and behind a six-digit app PIN, on any phone or tablet. |
+
+This baseline stands alone. It needs no enrolment, no configuration baseline
+and no compliance policy, and it is the same for a personal phone and a
+corporate one.
+
+- **Assign to a group of users.** Under **Who should this template be assigned
+  to?**, choose **Assign to Custom Group**. Intune does not accept All users or
+  All devices for app protection, and CIPP refuses those choices.
+- **Set the OS floor first.** `iosminimumosversion` and
+  `androidminimumosversion` must exist for the tenant.
+- **Check for an existing policy.** If the tenant already has an app protection
+  policy for the same users, Intune applies both. Move the pilot users from the
+  old policy to this one.
+- **Pilot on a real phone of each platform.** Outlook, Teams and OneDrive must
+  show the app protection prompt and ask for a PIN. Android needs the Company
+  Portal app installed.
+- **Then Conditional Access.** Enforce a Conditional Access policy that
+  requires app protection only after the pilot phones show the policy applied.
+  Until a user has a policy, that rule blocks their phone.
+
+Apps from other vendors are not covered. Add a separate policy in Intune for
+any the customer needs.
 
 #### macOS
 
