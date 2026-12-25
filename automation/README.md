@@ -27,19 +27,20 @@ first three templates to a CIPP package named `Android Fully Managed -
 Configuration`. Put compliance in a separate package named `Android Fully Managed
 - Compliance` so it cannot be enabled before configuration is healthy.
 
-Create a CIPP Standards template for the configuration package:
+Create a CIPP baseline for the configuration package:
 
-- Standard: **Intune Template**
+- Standard: **Intune Template Package**
 - Package: `Android Fully Managed - Configuration`
-- Action: **Remediate**
-- Assignment: **Custom group**
+- **Automatically fix this when the setting drifts**: **On**
+- Assignment: **Assign to Custom Group**
 - Group: the tenant's Android pilot group
-- Verify assignments: **On**
-- Run manually during the pilot. Enable the schedule after validation.
+- **Verify policy assignments**: **On**
+- **Disable Scheduled Runs**: **On** during the pilot. Clear it after
+  validation.
 
-Create the compliance Standards entry separately and run it only after a pilot
-device is configured, updated and healthy. CIPP Standards compare the deployed
-policy to the saved template and can update drift on later runs; a one-off Deploy
+Create the compliance baseline separately and run it only after a pilot device
+is configured, updated and healthy. A CIPP baseline compares the deployed policy
+to the saved template and can correct drift on later runs; a one-off Deploy
 Policy action does not provide that lifecycle.
 
 ## Tenant bootstrap
@@ -89,7 +90,7 @@ Without `-Apply` nothing is written. With it, the script:
 
 The OS floor, patch floor and FRP account are therefore held in two places: the
 CIPP tenant variables and this configuration file. Keep them identical. If they
-differ, this script and the next remediating CIPP Standards run each overwrite
+differ, this script and the next CIPP baseline run that fixes each overwrite
 the other's value.
 
 `FactoryResetRecoveryAccount` is required. The script stops before contacting
@@ -189,7 +190,7 @@ command-line switch; the bootstrap does not read `RolloutWave` from the tenant
 JSON (only the audit does).
 
 - Without `-ComplianceWave`, the compliance policy must have no assignments. Once
-  the compliance Standard has assigned it, a run without the switch reports
+  the compliance baseline has assigned it, a run without the switch reports
   `CIPP assignment mismatch: Compliance` and `-Apply` refuses to continue.
 - With `-ComplianceWave`, the compliance policy must exist and have exactly one
   direct pilot-group assignment. The wallpaper profile and the Wi-Fi pilot

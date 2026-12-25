@@ -3,20 +3,27 @@
 These steps use the menu and button names in CIPP 11.6.
 
 Importing a template only saves the policy in CIPP. It does **not** create a
-live Intune policy or assign anything. Running a Standards template is the step
-that creates or updates the live policy and applies the assignment.
+live Intune policy or assign anything. Running a baseline is the step that
+creates or updates the live policy and applies the assignment.
 
 ```text
-This repository -> Saved Intune template in CIPP -> Standards template -> Live Intune policy
+This repository -> Saved Intune template in CIPP -> Baseline -> Live Intune policy
 ```
+
+> Steps 3 to 8 deploy through **Baselines**, which replaced the classic
+> Standards pages in CIPP 11.6. With Baselines switched on, CIPP hides the
+> Standards pages. These steps were written on 25 December 2026 from CIPP's
+> Baselines screens, documentation and source, and have not yet been run
+> against a tenant. If a screen differs from what is described, follow the
+> screen and correct this guide.
 
 ## Rules
 
 - Start with one small, static pilot group. Never use All users or All devices
   for a first run.
-- Deploy configuration before compliance, in separate Standards templates. Do
-  not run compliance until a real pilot device is configured and working.
-- Keep **Do not run on schedule** on during the pilot.
+- Deploy configuration before compliance, in separate baselines. Do not run
+  compliance until a real pilot device is configured and working.
+- Keep **Disable Scheduled Runs** on during the pilot.
 - Turn on **Verify policy assignments** so CIPP checks the intended group.
 - Check Conditional Access before deploying compliance. A compliant-device
   requirement can turn a policy problem into a user lockout.
@@ -52,8 +59,8 @@ Things to know:
   template imported that way is not updated by the Template Library: CIPP skips
   it as imported manually. Use one method for a CIPP instance, not both.
 - When a policy changes in this repository, CIPP's saved copy updates at the
-  next weekly sync. The live policy in a tenant changes only when its Standards
-  template next runs.
+  next weekly sync. The live policy in a tenant changes only when its baseline
+  next runs.
 - A synced template cannot be edited in CIPP. For a variation for one customer,
   use **Clone Template**; the copy is not synced and can be edited.
 
@@ -72,16 +79,16 @@ customer-specific name in Intune, change `name` inside the policy.
 ## 2. Set the tenant's variables and prerequisites
 
 Create the tenant-scoped CIPP variables before adding a dependent template to a
-Standard. Values must come from the customer's supported estate and live Intune
+baseline. Values must come from the customer's supported estate and live Intune
 objects; do not guess them.
 
 **An unset variable is not caught by CIPP.** CIPP replaces a `%token%` only when
 a custom variable of that name exists for the tenant or globally. A token with
 no variable stays in the policy as literal text. CIPP's own template check
 describes these as variables that "do not resolve ... and would deploy
-literally" and raises it only as a warning; the Standards deployment code
+literally" and raises it only as a warning; the Baselines deployment code
 replaces variables and has no check for ones left over (CIPP source as read on
-2026-12-24). The result would be, for example, a Factory Reset Protection
+2026-12-25). The result would be, for example, a Factory Reset Protection
 account of `%androidfrprecoveryaccount%` or a minimum OS version of
 `%iosminimumosversion%` sent to Intune. Whether Intune then rejects or stores
 that text has not been tested here. Step 4 therefore makes the variable check
@@ -131,51 +138,55 @@ Use the read-only bootstrap plan before applying tenant-specific mobile objects:
 Keep populated tenant configuration files outside this repository. See
 [automation/README.md](automation/README.md) for the supported `-Apply` workflow.
 
-## 3. Create the Standards templates
+## 3. Create the baselines
 
-Create one Standards template for configuration and a separate one for
-compliance, per platform. That keeps the assignment and rollback boundary easy
-to understand.
+Create one baseline for configuration and a separate one for compliance, per
+platform. That keeps the assignment and rollback boundary easy to understand.
+
+In a baseline, deploying a policy counts as a fix. With automatic fixing off, a
+run only reports the policy as missing.
 
 For configuration:
 
-1. On the Standards **Templates** page, select **Add Template**.
+1. Open **Baselines** and select **Add Baseline**.
 2. Name it clearly, for example `Customer - iOS Pilot - Configuration`.
-3. Under **Included Tenants**, select only the intended tenant.
-4. Turn on **Do not run on schedule**.
-5. Select **Add Standard to Template** and add **Intune Template**. Do not
-   search for the policy name in that window: the item is called
-   **Intune Template**, and the policy is chosen inside it.
+3. Under **Assigned Tenants**, select only the intended tenant.
+4. Turn on **Disable Scheduled Runs**.
+5. Select **Add Standards** and add **Intune Template**. Do not search for the
+   policy name in that window: the item is called **Intune Template**, and the
+   policy is chosen inside it.
 6. Under **Select Intune Template**, choose the saved policy by its full
    display name. Use the refresh button beside the list if it is empty or out
    of date.
-7. Select **Report** and **Remediate**.
+7. Turn on **Automatically fix this when the setting drifts**.
 8. Under **Who should this template be assigned to?**, choose
    **Assign to Custom Group** and enter the pilot group's name.
 9. Turn on **Verify policy assignments**.
 10. Add another **Intune Template** for each policy in the same configuration
-    group, then select **Save Template**.
+    group, with the plus button on the standard's row. Then select
+    **Save Baseline** and **Confirm**. Saving runs nothing.
 
 For compliance, repeat the steps, but:
 
 - name it `Customer - Platform Pilot - Compliance`;
 - add only that platform's compliance policy;
-- keep **Do not run on schedule** on;
+- keep **Disable Scheduled Runs** on;
 - save it without running it.
 
 Compliance is deliberately separate so it cannot mark an unconfigured device as
 noncompliant or combine unexpectedly with Conditional Access.
 
 To reuse a set across tenants, tag its templates as a package with
-**Add to package** on the **Policy Templates** page, then choose it under
-**Or select a package of Intune Templates** instead of adding each policy. Keep
-compliance in its own package.
+**Add to package** on the **Policy Templates** page. Then add
+**Intune Template Package** in place of the single templates and choose the
+package under **Select a package of Intune Templates**. Keep compliance in its
+own package.
 
-### What to put in each Standards template
+### What to put in each baseline
 
 #### Windows
 
-| Standard | Policies | What they do |
+| Baseline | Policies | What they do |
 |---|---|---|
 | Windows Wave 1 | Defender Antivirus; Firewall; ASR Audit | Turns on core protection and records risky application behaviour without ASR blocking. |
 | Windows Wave 2 | BitLocker; Windows Hello; Security Hardening; Credential Guard; LAPS | Encrypts devices, protects sign-in and credentials, hardens Windows and manages the local admin password. |
@@ -187,7 +198,7 @@ Enforced because the two policies control the same settings.
 
 #### Android Enterprise fully managed
 
-| Standard | Policies | What they do |
+| Baseline | Policies | What they do |
 |---|---|---|
 | Android Configuration | Device Restrictions; Launcher and Branding; Microsoft Edge | Locks down the corporate phone, applies the managed home screen/wallpaper and configures the managed Edge browser. |
 | Android Compliance | Android Fully Managed Compliance | Checks PIN, encryption, device integrity, operating-system version and security patch. |
@@ -198,7 +209,7 @@ single-user fully managed devices, not personal phones or shared kiosks.
 
 #### iPhone and iPad
 
-| Standard | Policies | What they do |
+| Baseline | Policies | What they do |
 |---|---|---|
 | iOS Configuration | Supervised Device Restrictions; Managed Software Updates | Blocks personal Apple/iCloud use and risky data transfer while keeping approved business features; forces supported Apple updates after seven days. |
 | iOS Compliance | iOS/iPadOS Compliance | Checks the six-digit passcode, jailbreak state and customer's minimum iOS version. |
@@ -210,7 +221,7 @@ updated and working.
 
 #### macOS
 
-| Standard | Policies | What they do |
+| Baseline | Policies | What they do |
 |---|---|---|
 | macOS Configuration | FileVault; Gatekeeper and Firewall | Encrypts the Mac, stores its recovery key in Intune, enables the firewall and restricts untrusted applications. |
 | macOS Compliance | macOS Compliance | Checks FileVault, firewall, System Integrity Protection and Gatekeeper, and requires a password (minimum 8 characters, 15-minute lock). It does not check the macOS version. |
@@ -222,21 +233,21 @@ setting; that combination has not yet been deployed from this repository.
 
 ## 4. Check before running
 
-**Mandatory before the first run of any Standard that contains an Android or
+**Mandatory before the first run of any baseline that contains an Android or
 iOS/iPadOS template:** open the tenant's Custom Variables in CIPP and confirm
-that every variable listed in step 2 for the templates in that Standard exists
+that every variable listed in step 2 for the templates in that baseline exists
 for this tenant (or globally) and holds the real value. Check the spelling of
 each name against the table. CIPP does not stop a run for a missing variable;
 it sends the `%token%` text to Intune. After the run, open the live policy in
 Intune and confirm the field shows the real value and no `%`.
 
-Before selecting **Run Template Now**, capture the change reference and verify:
+Before selecting **Run Baseline Now**, capture the change reference and verify:
 
 - the correct customer tenant is the only tenant selected;
 - the correct saved template is shown and is the latest imported copy;
 - the assignment is exactly the pilot group, with no exclusion or broad target;
 - **Verify policy assignments** is on;
-- **Do not run on schedule** is still on;
+- **Disable Scheduled Runs** is still on;
 - every tenant variable from step 2 exists and holds a real value (mandatory
   check above);
 - no same-named live policy has an unexplained purpose or assignment;
@@ -252,8 +263,10 @@ For iOS, run the deep audit at every gate:
 
 ## 5. Run the configuration pilot
 
-1. Select **Run Template Now** on the configuration Standards template only.
-2. Wait for the CIPP task to finish and review the Report and Remediate results.
+1. On the configuration baseline's row only, choose **Run Baseline Now**, pick
+   the tenant under **Select Tenant** and select **Confirm**.
+2. Wait for the run to finish and review each policy's result on the
+   **Alignment** tab in **Baselines**.
 3. Open the customer's Intune tenant and confirm the live policies have the
    intended type and values, target only the pilot group, and that no setting
    shows a `%variablename%` placeholder.
@@ -280,7 +293,7 @@ After configuration is healthy:
    PCs. Use `Baseline - Windows - Compliance` where Microsoft Defender Antivirus
    is the active product. Use `Baseline - Windows - Compliance (other antivirus)`
    where another product is, such as a third-party EDR that replaces Defender.
-   Never put both in the Standard. The first policy requires the Defender
+   Never put both in the baseline. The first policy requires the Defender
    service, real-time protection and up-to-date Defender security intelligence.
    Microsoft documents that Defender Antivirus is disabled automatically when a
    non-Microsoft antivirus is installed on a PC that is not onboarded to
@@ -298,9 +311,9 @@ After configuration is healthy:
    already meets the rule.
 5. Check whether Conditional Access requires a compliant device.
 6. Confirm emergency-access accounts and enrollment are not accidentally blocked.
-7. Open the separate compliance Standard.
+7. Open the separate compliance baseline.
 8. Confirm the pilot group is the only assignment.
-9. Select **Run Template Now**.
+9. Choose **Run Baseline Now** and pick the tenant.
 10. Sync the pilot and confirm it becomes compliant in both Intune and Entra.
 11. Observe the full grace period before introducing access enforcement.
 
@@ -313,11 +326,11 @@ The Android bootstrap in `automation/` is the exception to item 3 above: with
 
 1. Obtain approval from the pilot results.
 2. Add one controlled production group or wave at a time.
-3. Run the Standards template manually.
+3. Run the baseline manually.
 4. Check device results and support impact.
 5. Repeat until the approved estate is covered.
-6. Select **Set Schedule** to let CIPP run the template every twelve hours only
-   after repeated manual runs are safe.
+6. Clear **Disable Scheduled Runs** and save the baseline, so CIPP runs it
+   twice a day, only after repeated manual runs are safe.
 
 The schedule lets CIPP detect and remediate later drift.
 
@@ -326,16 +339,16 @@ When a policy changes in this repository:
 1. review the change and its `CHANGELOG.md` entry;
 2. wait for the weekly sync, then confirm on the **Policy Templates** page that
    there is still exactly one saved copy;
-3. run the tenant's Standards template manually against the pilot group;
+3. run the tenant's baseline manually against the pilot group;
 4. verify the live policy and the pilot device;
 5. then let the normal schedule resume.
 
 ## 8. If something goes wrong
 
-CIPP Standards are desired-state enforcement, not transactional deployments.
+A CIPP baseline is desired-state enforcement, not a transactional deployment.
 Switching a schedule off does not undo settings already applied.
 
-1. Switch the Standards template's schedule off and do not run it again.
+1. Turn **Disable Scheduled Runs** on for the baseline and do not run it again.
 2. Identify the exact policy and affected group in Intune.
 3. Remove or correct only that assignment or policy, or restore the recorded
    prior value, using the approved change plan.
@@ -362,12 +375,12 @@ Important checks:
 - Compliance: check Conditional Access as well as Intune.
 - iOS: do not remove a device from Apple Business Manager to fix enrollment.
 - Empty template picker: use the refresh button inside the Intune Template card.
-- Policy missing from Add Standard: add **Intune Template** first, then select the
-  policy inside it.
+- Policy missing from **Add Standards**: add **Intune Template** first, then
+  select the policy inside it.
 - Updated repository but old live policy: the saved template updates at the next
-  weekly sync; the live policy updates when its Standards template next runs.
+  weekly sync; the live policy updates when its baseline next runs.
 
-When unsure, stop before **Run Template Now** and ask another technician to
+When unsure, stop before **Run Baseline Now** and ask another technician to
 review the tenant, template, group and expected user impact.
 
 ## 9. What to record
@@ -376,7 +389,7 @@ For every rollout, retain:
 
 - customer, tenant ID, change reference and approving technician;
 - repository commit and saved CIPP template ID;
-- Standard name/ID, schedule state and exact assignment group;
+- baseline name/ID, schedule state and exact assignment group;
 - live Intune policy ID and concrete Graph type;
 - pilot device serial/ID, check-in, result and actual tested state;
 - accepted exceptions, owner and review date;

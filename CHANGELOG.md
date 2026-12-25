@@ -1,5 +1,24 @@
 # Changes
 
+## 2026-12-25 — deployment through Baselines
+
+Documentation only. No policy file changed, so CIPP has nothing to re-import.
+
+- CIPP 11.6 hides the classic Standards pages once Baselines is switched on, so
+  the Standards templates the guide told you to build could no longer be
+  reached. `DEPLOYMENT.md` steps 3 to 8, the README and `automation/README.md`
+  now build a baseline with **Intune Template** (or **Intune Template
+  Package**) and run it with **Run Baseline Now**.
+- In a baseline, deploying a policy counts as a fix. The steps turn on
+  **Automatically fix this when the setting drifts**; without it a run only
+  reports the policy as missing.
+- **Do not run on schedule** is now **Disable Scheduled Runs**, and
+  **Set Schedule** is now clearing that switch.
+- The warning about an unset tenant variable still holds: the Baselines
+  deployment code has no check for a `%token%` left over.
+- Written from CIPP's Baselines screens, documentation and source. Not yet run
+  against a tenant.
+
 ## 2026-12-24 — robustness fixes
 
 - Added `05-compliance-windows-other-antivirus.json` (21 policies now). It is

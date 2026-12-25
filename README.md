@@ -3,8 +3,8 @@
 Intune policy templates for CIPP: 21 policies for Windows, macOS, Android
 Enterprise (corporate, fully managed) and iOS/iPadOS (corporate, supervised).
 CIPP imports them straight from this repository. Importing only saves the
-templates in CIPP; nothing reaches a tenant until a Standards template that
-uses them is run.
+templates in CIPP; nothing reaches a tenant until a CIPP baseline that uses
+them is run.
 
 ## Policies
 
@@ -45,19 +45,20 @@ This is the short version. [DEPLOYMENT.md](DEPLOYMENT.md) has every step.
 2. **Set the tenant's variables.** The Android and iOS/iPadOS templates take
    customer values from CIPP custom variables. A variable that is missing is
    sent to Intune as its literal `%name%` text.
-3. **Build a configuration Standards template for the tenant.** Add
-   **Intune Template** once for each policy, choose **Assign to Custom Group**
-   with a pilot group, turn on **Verify policy assignments**, and keep
-   **Do not run on schedule** on.
-4. **Run it and test.** Select **Run Template Now**, then check the live
-   policies in Intune and test on a real pilot device.
+3. **Build a configuration baseline for the tenant.** In **Baselines**, add a
+   baseline with **Disable Scheduled Runs** on. Add **Intune Template** once
+   for each policy, choose **Assign to Custom Group** with a pilot group, and
+   turn on **Verify policy assignments** and
+   **Automatically fix this when the setting drifts**.
+4. **Run it and test.** Choose **Run Baseline Now** and pick the tenant, then
+   check the live policies in Intune and test on a real pilot device.
 5. **Add compliance later.** Put the platform's compliance policy in its own
-   Standards template and run it only once the pilot device is healthy. Then
-   expand one group at a time.
+   baseline and run it only once the pilot device is healthy. Then expand one
+   group at a time.
 
 Three rules:
 
-- Configuration before compliance, never in the same Standards template.
+- Configuration before compliance, never in the same baseline.
 - A pilot group first. Never All users or All devices for a first run.
 - Import one way only. A second import by another route saves a duplicate
   template under the same name.
