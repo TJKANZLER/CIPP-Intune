@@ -4,7 +4,7 @@
   "GUID": "918e7088-470f-5760-97cd-9813466f9d8f",
   "JSON": {
     "displayName": "Baseline - Windows - Corporate devices",
-    "description": "Matches Windows devices whose ownership in Intune is Corporate. Use it in include mode on the Windows policies in the baseline so they skip a personal PC.",
+    "description": "Matches Windows devices whose ownership in Intune is Corporate. Use it in include mode on the Windows policies in the baseline so they skip a personal PC. Before using it on a compliance policy, set Intune to mark devices with no compliance policy as not compliant: see DEPLOYMENT.md.",
     "platform": "windows10AndLater",
     "rule": "(device.deviceOwnership -eq \"Corporate\")",
     "assignmentFilterManagementType": "devices",

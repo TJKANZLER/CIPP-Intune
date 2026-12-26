@@ -4,7 +4,7 @@
   "GUID": "863a9204-7753-51a3-9fba-935bbdc350f6",
   "JSON": {
     "displayName": "Baseline - Android Enterprise - Corporate devices",
-    "description": "Matches Android Enterprise devices whose ownership in Intune is Corporate. Fully managed, dedicated and corporate-owned work profile devices all count. Use it in include mode on the Android Enterprise policies in the baseline so they skip a personal phone with a work profile.",
+    "description": "Matches Android Enterprise devices whose ownership in Intune is Corporate. Fully managed, dedicated and corporate-owned work profile devices all count. Use it in include mode on the Android Enterprise policies in the baseline so they skip a personal phone with a work profile. Before using it on a compliance policy, set Intune to mark devices with no compliance policy as not compliant: see DEPLOYMENT.md.",
     "platform": "androidForWork",
     "rule": "(device.deviceOwnership -eq \"Corporate\")",
     "assignmentFilterManagementType": "devices",

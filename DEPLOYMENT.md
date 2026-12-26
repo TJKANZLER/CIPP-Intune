@@ -40,10 +40,14 @@ This repository -> Saved Intune template in CIPP -> Baseline -> Live Intune poli
    and enter `TJKANZLER/CIPP-Intune`.
 2. **Import the templates.** Open **Tools → Template Library**, choose the
    repository under **Community Repository**, leave the branch as `main`, and
-   select **Submit**. CIPP imports all 23 templates and re-imports them every
-   seven days.
-3. **Check the result.** The Intune **Policy Templates** page lists 23
-   templates named `Baseline - ...`, each with **Is Synced** ticked.
+   select **Submit**. CIPP imports all 32 templates (23 policies, 8 assignment
+   filters and the enrolment restriction) and re-imports them every seven days.
+3. **Check the result.** All three pages are under **Intune**:
+   - **Policy Templates** lists 23 templates named `Baseline - ...`, each with
+     **Is Synced** ticked;
+   - **Assignment Filter Templates** lists the 8 filters;
+   - **Enrollment Restriction Templates** lists
+     `Baseline - Windows - Block personal enrolment`.
 
 Things to know:
 
@@ -113,6 +117,15 @@ scanning every policy file for `%name%` tokens:
 The app protection policies use the same OS floor as the compliance policies,
 so a tenant has one minimum version per platform. A tenant that deploys only
 app protection still needs the variable for each platform it deploys.
+
+> **Raising a floor reaches personal phones at once.** Compliance warns the
+> user first and blocks after seven days. App protection has no warning stage:
+> a phone below the new floor is blocked from Outlook, Teams and the other
+> Microsoft apps as soon as it picks up the changed policy. Before raising
+> either variable on a tenant that uses app protection, check which versions
+> the staff's own phones run, and tell the people who have to update. Set the
+> Android floor to what the oldest personal phone in use can reach, not only to
+> what the company phones run.
 
 No other template uses a CIPP variable. `13-win-sc-firewall.json` contains
 `%SystemRoot%` in its three firewall log paths; that is a Windows environment
@@ -289,6 +302,18 @@ them.
 A filter matters once a policy is assigned to users or to all devices. A pilot
 group that holds only the pilot devices does not need one.
 
+> **Before putting a corporate filter on a compliance policy**, open
+> **Endpoint security → Device compliance → Compliance policy settings** in
+> Intune and check that **Mark devices with no compliance policy assigned as**
+> is **Not compliant**. Intune's default is **Compliant**. With the default, a
+> personal device the filter skips has no compliance policy, so Intune should
+> count it as compliant, and it would pass a Conditional Access policy that
+> requires a compliant device without being checked at all. The
+> `IntuneComplianceSettings` control in the Business Premium tier of
+> `TJKANZLER/CIPPStandards` sets this, but only once that control is fixed
+> automatically: until then it only reports. Changing the setting can block
+> enrolled devices that have no compliance policy today, so look for them first.
+
 To add filters to a tenant:
 
 1. Make a baseline of their own, for example `Customer - Filters`.
@@ -312,13 +337,17 @@ with no wildcard.
 - **Check ownership before relying on a corporate filter.** Look at the
   **Ownership** column in Intune's device list. Intune records an iPhone, iPad
   or Mac as Personal unless it was enrolled through Automated Device
-  Enrollment or its serial number was registered as a corporate identifier. A
-  company Mac enrolled through Company Portal therefore shows as Personal, and
+  Enrollment, Apple Configurator (iPhone and iPad) or a device enrolment
+  manager account, or its serial number was registered as a corporate
+  identifier. A company Mac that a member of staff enrolled through Company
+  Portal therefore shows as Personal, and
   a corporate filter would leave it without the baseline. Correct the
   ownership in Intune first. A device whose ownership is unknown matches
   neither filter.
-- **Not on app protection.** The two app protection policies are assigned to
-  users and do not take a device filter.
+- **Not on app protection.** Leave the filter name empty on the two app
+  protection policies. They are assigned to users, and Intune does not support
+  device filters on them. CIPP does not stop you: it sends whatever name is
+  entered.
 - **Change a filter here, not in Intune.** CIPP puts a filter's rule, platform
   and description back to the template's on the next run. With **Verify policy
   assignments** on, it also checks that the policy still carries the filter.
@@ -334,8 +363,11 @@ With it assigned to a user, Intune accepts a Windows enrolment from that user
 only when:
 
 - the PC is registered with Windows Autopilot;
+- the PC is listed in Intune as a corporate identifier (manufacturer, model and
+  serial number);
 - it enrols through Group Policy or Configuration Manager co-management;
-- it enrols from a bulk provisioning package; or
+- it enrols from a bulk provisioning package;
+- it is an Azure Virtual Desktop machine; or
 - the user is a device enrolment manager.
 
 Everything else is refused. That includes the routes a personal PC takes
@@ -344,16 +376,31 @@ and "Allow my organization to manage my device" in a Microsoft 365 app), and it
 also includes this:
 
 > **A PC joined to Entra ID by signing in during Windows setup, or from Windows
-> Settings, is refused unless it is registered with Autopilot.** If that is how
-> the customer sets up new PCs, assigning this restriction stops every new PC
-> enrolling. Register their PCs with Autopilot first, or do not use it.
+> Settings, is refused unless it is registered with Autopilot or listed as a
+> corporate identifier.** If that is how the customer sets up new PCs, assigning
+> this restriction stops every new PC enrolling.
+>
+> **Two routes with Autopilot in their name are refused in the same way:**
+> Windows Autopilot device preparation, and Autopilot for existing devices.
+> Neither registers the PC beforehand.
+>
+> For any of these, register the PCs with Autopilot or add them as corporate
+> identifiers first, or do not use the restriction.
+
+Corporate identifiers are added in Intune under **Devices → Enrollment →
+Corporate device identifiers**. They need Windows 11 22H2 (build 22621.3374) or
+Windows 10 22H2 (build 19045.4598), or later. They also change how other PCs are
+recorded: once a tenant has any Windows identifiers, a PC that joins Entra ID
+and is not on the list enrols as Personal instead of Corporate, so a corporate
+filter skips it. List every company PC, not some of them.
 
 The template reaches the tenant **assigned to nobody**, and a restriction
 assigned to nobody does nothing. CIPP then leaves the assignment alone, so the
 groups are chosen in Intune and stay as chosen.
 
 1. Find out how the customer's PCs are enrolled today, and how the next new PC
-   will be. Do not go on until the warning above is settled.
+   will be. "Autopilot" is not enough of an answer: ask which kind. Do not go on
+   until the warning above is settled.
 2. Add **Enrollment Restriction Template** to a baseline and choose the
    restriction under **Select Enrollment Restriction Template**. The filters
    baseline will do. Turn on **Automatically fix this when the setting drifts**
@@ -460,15 +507,19 @@ After configuration is healthy:
    is from Microsoft's documentation and has not been tested on a device:
    confirm it on one pilot PC before the pilot group.
 2. For Android and iPhone/iPad, confirm the customer's minimum OS (and Android
-   patch level) variables are correct. Windows and macOS compliance in this
-   repository have no minimum OS check.
+   patch level) variables are correct. Where the tenant also has the app
+   protection policies, changing a minimum OS here changes them too: read the
+   warning in step 2 first. Windows and macOS compliance in this repository have
+   no minimum OS check.
 3. Confirm compliance notifications and grace period are correct. CIPP sets
    these only when it first creates the compliance policy; after that, change
    them on the live policy in Intune.
 4. For Windows and macOS, tell users a device password of at least 8 characters
    is required. Windows users may be asked to change their password even if it
    already meets the rule.
-5. Check whether Conditional Access requires a compliant device.
+5. Check whether Conditional Access requires a compliant device. If it does, or
+   will, check how Intune treats a device with no compliance policy: see the
+   warning under *Assignment filters*.
 6. Confirm emergency-access accounts and enrollment are not accidentally blocked.
 7. Open the separate compliance baseline.
 8. Confirm the pilot group is the only assignment.

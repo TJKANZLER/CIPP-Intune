@@ -152,8 +152,12 @@ APP_PROTECTION_PLATFORM_FIELDS = {"@odata.type", "displayName", "description", "
 APP_PROTECTION_REQUIRED = {
     "appGroupType": "allMicrosoftApps",
     "targetedAppManagementLevels": "unspecified",
+    "allowedInboundDataTransferSources": "allApps",
     "allowedOutboundDataTransferDestinations": "managedApps",
+    "allowedDataStorageLocations": ["oneDriveForBusiness", "sharePoint"],
+    "notificationRestriction": "blockOrganizationalData",
     "allowedOutboundClipboardSharingLevel": "managedAppsWithPasteIn",
+    "allowedOutboundClipboardSharingExceptionLength": 0,
     "dataBackupBlocked": True,
     "saveAsBlocked": True,
     "deviceComplianceRequired": True,
@@ -163,7 +167,42 @@ APP_PROTECTION_REQUIRED = {
     "simplePinBlocked": True,
     "managedBrowserToOpenLinksRequired": True,
     "managedBrowser": "microsoftEdge",
+    "appActionIfMaximumPinRetriesExceeded": "block",
+    "maximumPinRetries": 5,
+    "disableAppPinIfDevicePinIsSet": False,
+    # Off, so the list of allowed sources is not used. Graph returns an empty list for a policy
+    # made in the Intune portal with this off.
+    "blockDataIngestionIntoOrganizationDocuments": False,
+    "allowedDataIngestionLocations": [],
 }
+# The same for the settings only one platform has. The OS floor must be that platform's own
+# variable: no Android version reaches an iOS floor, so the wrong one blocks every phone.
+APP_PROTECTION_REQUIRED_BY_PLATFORM = {
+    "IntuneTemplate/40-ios-app-protection.json": {
+        "minimumRequiredOsVersion": "%iosminimumosversion%",
+        "appDataEncryptionType": "whenDeviceLocked",
+        "faceIdBlocked": False,
+    },
+    "IntuneTemplate/41-android-app-protection.json": {
+        "minimumRequiredOsVersion": "%androidminimumosversion%",
+        "screenCaptureBlocked": True,
+        "encryptAppData": True,
+        "disableAppEncryptionIfDeviceEncryptionIsEnabled": False,
+        "requiredAndroidSafetyNetDeviceAttestationType": "basicIntegrityAndDeviceCertification",
+        "requiredAndroidSafetyNetEvaluationType": "basic",
+        "appActionIfAndroidSafetyNetDeviceAttestationFailed": "block",
+        "requiredAndroidSafetyNetAppsVerificationType": "enabled",
+        "appActionIfAndroidSafetyNetAppsVerificationFailed": "block",
+        "deviceLockRequired": True,
+        "appActionIfDeviceLockNotSet": "block",
+        # Microsoft: the Knox check applies to every targeted device, so it locks out other makes.
+        "appActionIfSamsungKnoxAttestationRequired": None,
+        # What Graph returns for a policy with no exempted app: one entry with an empty value.
+        "exemptedAppPackages": [{"name": "Default", "value": ""}],
+    },
+}
+# Values of a wipe threshold (minimumWipeOsVersion and the like) that mean "not set".
+WIPE_NOT_SET = (None, 0, "0000-00-00")
 # Assignment filters and the enrolment restriction, stored in CIPP's own template format.
 # file -> (fixed template GUID, display name, Graph platform, ownership the rule matches).
 # CIPP finds a filter on a tenant by its display name and a policy names its filter the same
@@ -186,6 +225,43 @@ ASSIGNMENT_FILTERS = {
     "AssignmentFilterTemplate/macos-personal-devices.json": (
         "67d94ed4-3e0d-5fd2-bc15-46fd1e68a07d", "Baseline - macOS - Personal devices", "macOS", "Personal"),
 }
+# CIPP writes a filter's description to every tenant and grades it, so it is pinned like the rule.
+ASSIGNMENT_FILTER_DESCRIPTIONS = {
+    "AssignmentFilterTemplate/android-corporate-devices.json": (
+        "Matches Android Enterprise devices whose ownership in Intune is Corporate. Fully "
+        "managed, dedicated and corporate-owned work profile devices all count. Use it in "
+        "include mode on the Android Enterprise policies in the baseline so they skip a personal "
+        "phone with a work profile. Before using it on a compliance policy, set Intune to mark "
+        "devices with no compliance policy as not compliant: see DEPLOYMENT.md."),
+    "AssignmentFilterTemplate/android-personal-devices.json": (
+        "Matches Android Enterprise devices whose ownership in Intune is Personal. That is a "
+        "personally owned device with a work profile. For a policy meant only for devices staff "
+        "own. No policy in the baseline uses it."),
+    "AssignmentFilterTemplate/ios-corporate-devices.json": (
+        "Matches iPhones and iPads whose ownership in Intune is Corporate. Use it in include "
+        "mode on the iOS/iPadOS policies in the baseline so they skip a personal iPhone or iPad. "
+        "Before using it on a compliance policy, set Intune to mark devices with no compliance "
+        "policy as not compliant: see DEPLOYMENT.md."),
+    "AssignmentFilterTemplate/ios-personal-devices.json": (
+        "Matches iPhones and iPads whose ownership in Intune is Personal. For a policy meant "
+        "only for devices staff own. No policy in the baseline uses it."),
+    "AssignmentFilterTemplate/macos-corporate-devices.json": (
+        "Matches Macs whose ownership in Intune is Corporate. Use it in include mode on the "
+        "macOS policies in the baseline so they skip a personal Mac. Before using it on a "
+        "compliance policy, set Intune to mark devices with no compliance policy as not "
+        "compliant: see DEPLOYMENT.md."),
+    "AssignmentFilterTemplate/macos-personal-devices.json": (
+        "Matches Macs whose ownership in Intune is Personal. For a policy meant only for devices "
+        "staff own. No policy in the baseline uses it."),
+    "AssignmentFilterTemplate/windows-corporate-devices.json": (
+        "Matches Windows devices whose ownership in Intune is Corporate. Use it in include mode "
+        "on the Windows policies in the baseline so they skip a personal PC. Before using it on "
+        "a compliance policy, set Intune to mark devices with no compliance policy as not "
+        "compliant: see DEPLOYMENT.md."),
+    "AssignmentFilterTemplate/windows-personal-devices.json": (
+        "Matches Windows devices whose ownership in Intune is Personal. For a policy meant only "
+        "for devices staff own. No policy in the baseline uses it."),
+}
 ASSIGNMENT_FILTER_KEYS = {"displayName", "description", "platform", "rule", "assignmentFilterManagementType", "GUID"}
 # CIPP matches a filter name with -like when it assigns a policy, so these would act as wildcards.
 WILDCARD_CHARACTERS = set("*?[]")
@@ -196,6 +272,11 @@ ENROLMENT_RESTRICTION_GUID = "8d6dd27d-f921-5773-903a-ed0b706c4254"
 # the restriction reaches a tenant assigned to nobody, and CIPP then leaves its assignment alone.
 ENROLMENT_RESTRICTION_SETTINGS = {
     "displayName": "Baseline - Windows - Block personal enrolment",
+    "description": (
+        "Stops a Windows device enrolling in Intune unless it is registered with Autopilot, "
+        "listed as a corporate identifier, or enrolled in bulk, by Group Policy, by "
+        "co-management or with a device enrolment manager account. Arrives unassigned and does "
+        "nothing until it is assigned to users in Intune."),
     "platform": "windows",
     "priority": None,
     "platformBlocked": False,
@@ -490,10 +571,12 @@ def unwrap_cipp_native_template(filename, stored):
         if not isinstance(record, dict):
             raise TypeError("JSON must contain an object or encoded object")
         policy = record.get("RAWJson")
-        if isinstance(policy, str):
-            policy = json.loads(policy)
+        # CIPP reads RAWJson as text. Stored as an object, it imports and then fails every deploy.
+        if not isinstance(policy, str):
+            raise TypeError("RAWJson must be the policy encoded as a string")
+        policy = json.loads(policy)
         if not isinstance(policy, dict):
-            raise TypeError("RAWJson must contain an object or encoded object")
+            raise TypeError("RAWJson must encode an object")
     except (TypeError, json.JSONDecodeError) as exc:
         return {}, problems + [f"{filename}: invalid native CIPP wrapper - {exc}"]
 
@@ -526,13 +609,21 @@ def check_app_protection(filename, data):
     odata = sorted(k for k in data if "@odata" in k and k != "@odata.type")
     if odata:
         problems.append(f"{filename}: carries Graph response metadata: {odata}")
-    for prop, wanted in APP_PROTECTION_REQUIRED.items():
-        if data.get(prop) != wanted:
-            problems.append(f"{filename}: {prop} must be {wanted!r}, found {data.get(prop)!r}")
+    required = {**APP_PROTECTION_REQUIRED, **APP_PROTECTION_REQUIRED_BY_PLATFORM[filename]}
+    for prop, wanted in required.items():
+        found = data.get(prop, "<missing>")
+        if found != wanted or isinstance(found, bool) != isinstance(wanted, bool):
+            problems.append(f"{filename}: {prop} must be {wanted!r}, found {found!r}")
     # A failed check must lock the app, never erase it. Only the offline period may wipe.
     wipes = sorted(k for k, v in data.items() if v == "wipe")
     if wipes:
         problems.append(f"{filename}: must not wipe on a failed check: {wipes}")
+    thresholds = sorted(
+        k for k, v in data.items()
+        if "wipe" in k.lower() and k != "periodOfflineBeforeWipeIsEnforced" and v not in WIPE_NOT_SET
+    )
+    if thresholds:
+        problems.append(f"{filename}: must not set a wipe threshold: {thresholds}")
     if not isinstance(data.get("minimumPinLength"), int) or data["minimumPinLength"] < 6:
         problems.append(f"{filename}: minimumPinLength must be 6 or more")
     for prop in ("periodOfflineBeforeAccessCheck", "periodOnlineBeforeAccessCheck",
@@ -544,17 +635,6 @@ def check_app_protection(filename, data):
     wipe_after = re.match(r"^P(\d+)D$", str(data.get("periodOfflineBeforeWipeIsEnforced")))
     if not wipe_after or int(wipe_after.group(1)) < 30:
         problems.append(f"{filename}: periodOfflineBeforeWipeIsEnforced must be 30 days or more, in days")
-    if not re.fullmatch(r"%[a-z]+minimumosversion%", str(data.get("minimumRequiredOsVersion"))):
-        problems.append(f"{filename}: minimumRequiredOsVersion must be the platform's CIPP variable")
-    if filename.endswith("android-app-protection.json"):
-        for prop in ("appActionIfSamsungKnoxAttestationRequired",):
-            # Microsoft: the Knox check applies to every targeted device, so it locks out non-Samsung phones.
-            if data.get(prop) is not None:
-                problems.append(f"{filename}: {prop} must stay unset without a Samsung-only assignment filter")
-        if data.get("requiredAndroidSafetyNetDeviceAttestationType") != "basicIntegrityAndDeviceCertification":
-            problems.append(f"{filename}: the Google device integrity check must be required")
-        if data.get("deviceLockRequired") is not True or data.get("appActionIfDeviceLockNotSet") != "block":
-            problems.append(f"{filename}: a device screen lock must be required")
     return problems
 
 
@@ -864,11 +944,8 @@ def check_supporting_templates():
         expected_rule = f'(device.deviceOwnership -eq "{ownership}")'
         if body.get("rule") != expected_rule:
             problems.append(f"{filename}: rule must be exactly {expected_rule}")
-        description = body.get("description")
-        if not isinstance(description, str) or not 20 <= len(description) <= 500:
-            problems.append(f"{filename}: description must be 20 to 500 characters")
-        elif ownership == "Personal" and "No policy in the baseline uses it" not in description:
-            problems.append(f"{filename}: a personal-device filter must say that no baseline policy uses it")
+        if body.get("description") != ASSIGNMENT_FILTER_DESCRIPTIONS[filename]:
+            problems.append(f"{filename}: description differs from the one in ASSIGNMENT_FILTER_DESCRIPTIONS")
         names.append(str(body.get("displayName", "")).lower())
     duplicates = sorted({name for name in names if names.count(name) > 1})
     if duplicates:
@@ -877,25 +954,24 @@ def check_supporting_templates():
     body, found = read_cipp_row(ENROLMENT_RESTRICTION_FILE, "EnrollmentRestrictionTemplate", ENROLMENT_RESTRICTION_GUID)
     problems += found
     if body is not None:
-        settings = {key: value for key, value in body.items() if key != "description"}
-        if settings != ENROLMENT_RESTRICTION_SETTINGS:
+        if body != ENROLMENT_RESTRICTION_SETTINGS:
             changed = sorted(
-                key for key in set(settings) | set(ENROLMENT_RESTRICTION_SETTINGS)
-                if settings.get(key, "<missing>") != ENROLMENT_RESTRICTION_SETTINGS.get(key, "<missing>")
+                key for key in set(body) | set(ENROLMENT_RESTRICTION_SETTINGS)
+                if body.get(key, "<missing>") != ENROLMENT_RESTRICTION_SETTINGS.get(key, "<missing>")
             )
             problems.append(
                 f"{ENROLMENT_RESTRICTION_FILE}: these settings differ from the pinned restriction: {changed}. "
                 "It must block personal Windows devices only, set no priority and assign to nobody."
             )
-        description = body.get("description")
-        if not isinstance(description, str) or "unassigned" not in description:
-            problems.append(f"{ENROLMENT_RESTRICTION_FILE}: the description must say the restriction arrives unassigned")
 
-    # CIPP imports every .json file in the repository, whatever folder it is in.
+    # CIPP imports every .json file in the repository, whatever folder it is in, hidden ones
+    # included, and whatever the case of the ending. Only what git never holds is skipped.
     expected = set(ASSIGNMENT_FILTERS) | {ENROLMENT_RESTRICTION_FILE}
-    for path in sorted(HERE.rglob("*.json")):
+    for path in sorted(HERE.rglob("*")):
         relative = path.relative_to(HERE)
-        if any(part.startswith(".") or part == "__pycache__" for part in relative.parts):
+        if relative.parts[0] in (".git", CACHE.name) or not path.is_file():
+            continue
+        if not path.name.lower().endswith(".json"):
             continue
         name = relative.as_posix()
         if name in expected or re.match(r"^(IntuneTemplate/)?[0-9][0-9]-[^/]+\.json$", name):
@@ -903,7 +979,7 @@ def check_supporting_templates():
         problems.append(f"{name}: unexpected JSON file. CIPP would import it; rename it or list it in validate.py")
 
     if not problems:
-        print(f"  ok  assignment filters  ({len(ASSIGNMENT_FILTERS)} filters, fixed IDs, names and rules)")
+        print(f"  ok  assignment filters  ({len(ASSIGNMENT_FILTERS)} filters, fixed IDs, names, rules and descriptions)")
         print("  ok  enrolment restriction  (blocks personal Windows devices only, assigned to nobody)")
         print("  ok  no stray JSON files for CIPP to import")
     return problems

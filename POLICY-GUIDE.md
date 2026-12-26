@@ -86,6 +86,9 @@ Both policies:
 - never wipe on a failed check. A failed check blocks the app until it is put
   right. The only wipe is of the work data in an app that has not contacted
   Intune for 30 days, and that data returns when the user signs in again;
+- block a phone below the OS floor straight away, with no warning first. The
+  floor is the same variable the compliance policy uses, so raising it for
+  company phones raises it for personal ones;
 - can only be assigned to groups. Intune does not accept All users or All
   devices for app protection, and CIPP refuses those choices;
 - do not cover apps from other vendors. A tenant that needs a non-Microsoft
@@ -97,6 +100,7 @@ as published on 16 November 2026, with these deliberate differences:
 
 | Setting | Microsoft Level 2 | This baseline | Why |
 |---|---|---|---|
+| Which apps | The core Microsoft apps (Outlook, Teams, OneDrive, Office and a few more), with others added as needed | All Microsoft apps | A Microsoft app outside the core set would otherwise hold work data unprotected, and a Conditional Access policy that requires app protection blocks an app that has none. The cost is that every Microsoft app on the phone asks for the PIN once a work account is in it. |
 | App PIN | 4 digits, simple PIN allowed | 6 digits, simple PIN blocked | Matches the six-digit passcode the device policies in this repository require. These are Microsoft's Level 3 values. |
 | Where copies may be saved | OneDrive, SharePoint, Photo Library | OneDrive, SharePoint | Saving to the photo library puts work images in the user's personal photos and their personal cloud backup. |
 | Android integrity evaluation | Hardware-backed key | Basic | Hardware-backed evaluation locks out personal phones that no longer get security updates. Change `requiredAndroidSafetyNetEvaluationType` to `hardwareBacked` for a tenant that accepts that. |
@@ -120,19 +124,20 @@ optional.
 
 | Files | What they are | Notes |
 |---|---|---|
-| `AssignmentFilterTemplate/*-corporate-devices.json` | Four filters, one per platform, matching devices whose ownership in Intune is Corporate. | The ones the baseline uses. In include mode on a device policy they keep it off personal devices. |
+| `AssignmentFilterTemplate/*-corporate-devices.json` | Four filters, one per platform, matching devices whose ownership in Intune is Corporate. | The ones the baseline uses. In include mode on a device policy they keep it off personal devices. On a compliance policy that is only safe where Intune marks a device with no compliance policy as not compliant, which is not its default. |
 | `AssignmentFilterTemplate/*-personal-devices.json` | Four filters matching devices whose ownership is Personal. | For a policy meant only for devices staff own. No policy in the baseline uses them. |
-| `EnrollmentRestrictionTemplate/windows-block-personal-enrolment.json` | A Windows device platform restriction with personally owned devices blocked. | Reaches a tenant assigned to nobody. Also refuses a PC joined to Entra ID without Autopilot. |
+| `EnrollmentRestrictionTemplate/windows-block-personal-enrolment.json` | A Windows device platform restriction with personally owned devices blocked. | Reaches a tenant assigned to nobody. Also refuses a PC joined to Entra ID that is neither registered with Autopilot nor listed as a corporate identifier. That includes Autopilot device preparation and Autopilot for existing devices. |
 
 - The filters go by ownership because that is what separates this baseline's
   devices from the rest: every device policy here assumes a company device.
   Ownership is set by how a device enrolled, so it is only as good as the
-  tenant's enrolment routes. An iPhone, iPad or Mac that did not come through
-  Automated Device Enrollment, and whose serial number was not registered
-  beforehand, is Personal until someone changes it.
+  tenant's enrolment routes. An iPhone, iPad or Mac is Personal until someone
+  changes it, unless it came through Automated Device Enrollment, Apple
+  Configurator or a device enrolment manager account, or its serial number was
+  registered beforehand.
 - A filter is one fixed rule and nothing else: `(device.deviceOwnership -eq
   "Corporate")` or the same with `"Personal"`. `validate.py` pins each rule,
-  name and platform, because a policy finds its filter by name and a widened
+  name, platform and description, because a policy finds its filter by name and a widened
   rule would quietly widen every policy that uses it.
 - The enrolment restriction is Windows only. Personal iPhones, iPads and
   Android phones are covered by app protection, which needs no enrolment, so

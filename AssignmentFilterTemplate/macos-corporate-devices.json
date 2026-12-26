@@ -4,7 +4,7 @@
   "GUID": "3ee14c66-b125-5a7b-b5c9-60d2f6d8d37b",
   "JSON": {
     "displayName": "Baseline - macOS - Corporate devices",
-    "description": "Matches Macs whose ownership in Intune is Corporate. Use it in include mode on the macOS policies in the baseline so they skip a personal Mac.",
+    "description": "Matches Macs whose ownership in Intune is Corporate. Use it in include mode on the macOS policies in the baseline so they skip a personal Mac. Before using it on a compliance policy, set Intune to mark devices with no compliance policy as not compliant: see DEPLOYMENT.md.",
     "platform": "macOS",
     "rule": "(device.deviceOwnership -eq \"Corporate\")",
     "assignmentFilterManagementType": "devices",

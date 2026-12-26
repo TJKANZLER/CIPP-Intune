@@ -4,7 +4,7 @@
   "GUID": "8d6dd27d-f921-5773-903a-ed0b706c4254",
   "JSON": {
     "displayName": "Baseline - Windows - Block personal enrolment",
-    "description": "Stops a Windows device enrolling in Intune unless it is registered with Autopilot, or enrolled in bulk, by Group Policy, by co-management or with a device enrolment manager account. Arrives unassigned and does nothing until it is assigned to users in Intune.",
+    "description": "Stops a Windows device enrolling in Intune unless it is registered with Autopilot, listed as a corporate identifier, or enrolled in bulk, by Group Policy, by co-management or with a device enrolment manager account. Arrives unassigned and does nothing until it is assigned to users in Intune.",
     "platform": "windows",
     "priority": null,
     "platformBlocked": false,

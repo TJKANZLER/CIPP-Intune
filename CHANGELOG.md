@@ -1,5 +1,32 @@
 # Changes
 
+## 2026-12-26 — review of the app protection, filter and enrolment templates
+
+No policy setting changed. The descriptions of the four corporate filters and
+of the enrolment restriction did, so CIPP re-imports those five.
+
+- **Compliance and filters.** Intune's default counts a device with no
+  compliance policy as compliant, so a corporate filter on a compliance policy
+  could let an unchecked personal device through Conditional Access.
+  `DEPLOYMENT.md`, `POLICY-GUIDE.md` and the four filter descriptions now say
+  to change that setting first.
+- **Enrolment restriction.** Autopilot device preparation and Autopilot for
+  existing devices are refused too. The guide says so, adds corporate
+  identifiers as the other way to let a PC in, and says what else adding them
+  changes.
+- **OS floor.** Raising `iosminimumosversion` or `androidminimumosversion`
+  blocks personal phones through app protection with no warning stage. The
+  guide now says so where the variables are set.
+- The difference between "all Microsoft apps" and Microsoft's core set is now
+  in the list of deliberate differences (seven, not six).
+- The import step counts all 32 templates and says where to check the filters
+  and the restriction.
+- `validate.py` now fails on: the other platform's OS variable; any wipe
+  threshold; a weakened data, notification, encryption, screenshot or integrity
+  setting on app protection; a policy body that is not stored as text, which
+  CIPP cannot deploy; a changed filter or restriction description; and a stray
+  JSON file in a hidden folder or with an ending such as `.JSON`.
+
 ## 2026-12-25 — assignment filters and a Windows enrolment restriction
 
 - Added eight assignment filter templates in `AssignmentFilterTemplate/`:

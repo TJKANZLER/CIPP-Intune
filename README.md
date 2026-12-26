@@ -45,12 +45,13 @@ checks for each one.
 
 | Files | In CIPP | What it does |
 |---|---|---|
-| `AssignmentFilterTemplate/*.json` | 8 assignment filter templates, `Baseline - <platform> - Corporate devices` and `Baseline - <platform> - Personal devices` for Windows, iOS/iPadOS, Android Enterprise and macOS | Matches devices by who owns them, as Intune records it. A device policy assigned with the corporate filter skips personal devices. |
-| `EnrollmentRestrictionTemplate/windows-block-personal-enrolment.json` | 1 enrolment restriction template, `Baseline - Windows - Block personal enrolment` | Stops a Windows PC enrolling unless it comes through Autopilot or another company route. It reaches a tenant assigned to nobody and does nothing until it is assigned in Intune. |
+| `AssignmentFilterTemplate/*.json` | 8 assignment filter templates, `Baseline - <platform> - Corporate devices` and `Baseline - <platform> - Personal devices` for Windows, iOS/iPadOS, Android Enterprise and macOS | Matches devices by who owns them, as Intune records it. A device policy assigned with the corporate filter skips personal devices. Read the warning in DEPLOYMENT.md before using one on a compliance policy. |
+| `EnrollmentRestrictionTemplate/windows-block-personal-enrolment.json` | 1 enrolment restriction template, `Baseline - Windows - Block personal enrolment` | Stops a Windows PC enrolling unless it is registered with Autopilot, listed as a corporate identifier or comes through another company route. It reaches a tenant assigned to nobody and does nothing until it is assigned in Intune. |
 
 Both are optional. See *Assignment filters* and *Block personal Windows
-enrolment* in [DEPLOYMENT.md](DEPLOYMENT.md), and read the warning about PCs
-joined without Autopilot before assigning the restriction.
+enrolment* in [DEPLOYMENT.md](DEPLOYMENT.md). Read its warning before assigning
+the restriction: it refuses PCs that join Entra ID without being registered
+first, some Autopilot routes included.
 
 ## Deploy
 
@@ -97,7 +98,7 @@ Three rules:
 | `EnrollmentRestrictionTemplate/*.json` | The Windows enrolment restriction template, in CIPP's own template format. It is pinned to assign to nobody. |
 | `manifest.cipp` | Maps each file to its CIPP template type and rollout wave. Read by `validate.py`. It is not named `.json` so that CIPP does not import it as a policy. |
 | `build.py` | Rebuilds the Windows and macOS Settings Catalog policies from a pinned OpenIntuneBaseline revision and reapplies the local overrides. |
-| `validate.py` | Checks all 23 policies against current Microsoft Graph and CIPP data, pins every value of the filters and the enrolment restriction, and fails on any other JSON file, because CIPP imports every JSON file it finds. |
+| `validate.py` | Checks all 23 policies against current Microsoft Graph and CIPP data, pins every value of the filters and the enrolment restriction, pins the settings of the app protection policies that decide what they protect, and fails on any other JSON file, because CIPP imports every JSON file it finds. |
 | `automation/` | Optional Android and iOS/iPadOS tenant set-up scripts for the things a CIPP template cannot create, such as enrollment profiles, app assignments and Wi-Fi. They sign in to the tenant through Microsoft Graph and are read-only unless run with `-Apply`. See [automation/README.md](automation/README.md). |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | How to deploy. |
 | [POLICY-GUIDE.md](POLICY-GUIDE.md) | What each policy does, rollout waves, known gaps and design decisions. |
@@ -137,5 +138,6 @@ it reaches production.
 - [Microsoft Edge mobile policy reference](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-mobile-policies)
 - [Microsoft's data protection framework for app protection policies](https://learn.microsoft.com/en-us/intune/app-management/protection/data-protection-framework) — source for the two app protection policies (Level 2)
 - Microsoft on assignment filters: [overview](https://learn.microsoft.com/en-us/intune/fundamentals/filters/overview) · [device properties](https://learn.microsoft.com/en-us/intune/fundamentals/filters/ref-device-properties) · [supported workloads](https://learn.microsoft.com/en-us/intune/fundamentals/filters/ref-supported-workloads)
+- Microsoft on device ownership: [which enrolment routes count as corporate, and corporate identifiers](https://learn.microsoft.com/en-us/intune/device-enrollment/add-corporate-identifiers) · [devices with no compliance policy](https://learn.microsoft.com/en-us/intune/device-security/compliance/overview)
 - Microsoft on enrolment restrictions: [overview and what a personal-device block refuses](https://learn.microsoft.com/en-us/intune/device-enrollment/restrictions) · [create device platform restrictions](https://learn.microsoft.com/en-us/intune/device-enrollment/create-platform-restrictions)
 - Microsoft Graph beta schemas for app protection: [iosManagedAppProtection](https://learn.microsoft.com/en-us/graph/api/resources/intune-mam-iosmanagedappprotection?view=graph-rest-beta) · [androidManagedAppProtection](https://learn.microsoft.com/en-us/graph/api/resources/intune-mam-androidmanagedappprotection?view=graph-rest-beta)
